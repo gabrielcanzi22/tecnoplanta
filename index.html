@@ -178,35 +178,40 @@
     <div id="resumoPesoDia" class="resumoPeso"></div>
     <div id="hojePesagens"></div>
   </div>
-  <div class="card" id="cardSimulador">
-    <h2>💲 Simular venda dos animais do dia</h2>
-    <div class="tipo" id="simTipo"><button data-t="viva" class="on">@ viva (30 kg vivo)</button><button data-t="morta">@ morta (15 kg carcaça)</button></div>
-    <div class="linha">
-      <div><label for="simPreco">Preço oferecido (R$ por @)</label><input id="simPreco" inputmode="decimal" placeholder="ex.: 300"></div>
-      <div id="simRendBox"><label for="simRend">Rendimento de carcaça (%)</label><input id="simRend" inputmode="decimal" value="50"></div>
-    </div>
-    <div id="simResultado" class="resumoPeso" style="margin-top:12px"></div>
-    <p class="dica" id="simDica"></p>
-  </div>
   <div class="card"><h2>💰 Caixa do dia</h2><table id="tabHojeCaixa"><tbody id="hojeCaixa"></tbody></table></div>
 </section>
 
-<!-- ===================== HISTÓRICO ===================== -->
-<section id="aba-historico" class="aba">
+<!-- ===================== CÁLCULO DE VENDA ===================== -->
+<section id="aba-calculo" class="aba">
   <div class="card">
-    <h2>Animais</h2>
-    <input id="filtroAnimal" placeholder="Filtrar por animal (ex.: 4)">
-    <div id="listaAnimais" style="margin-top:10px"></div>
+    <h2>🧮 Cálculo de venda</h2>
+    <div class="linha">
+      <div><label for="calcDia">Animais pesados em</label><input type="date" id="calcDia"></div>
+      <div><label for="calcLote">Lote</label><select id="calcLote"></select></div>
+    </div>
+    <div id="calcResumo" class="resumoPeso"></div>
   </div>
-  <div class="card">
-    <h2>Lançamentos do caixa</h2>
-    <div class="linha"><input type="month" id="filtroMesCusto"></div>
-    <div id="listaCustos" style="margin-top:10px"></div>
-  </div>
+  <div id="propostas"></div>
+  <div class="botoes" style="margin:-4px 0 14px"><button class="sec" id="btnAddProposta">+ Comparar outra proposta</button></div>
+  <div class="card" id="calcComparacao" hidden></div>
 </section>
 
 <!-- ===================== RESUMO ===================== -->
 <section id="aba-resumo" class="aba">
+  <div class="card">
+    <h2>🐂 Rebanho</h2>
+    <div class="linha">
+      <div><label for="estInicial">Cabeças no início</label><input id="estInicial" inputmode="numeric" placeholder="ex.: 120"></div>
+      <div><label for="estData">Contadas em</label><input type="date" id="estData"></div>
+    </div>
+    <div id="rebanhoAtual" class="resumoPeso" style="margin-top:12px"></div>
+    <div class="botoes">
+      <button class="sec" id="btnNasc">🐄 + Nascimento</button>
+      <button class="sec" id="btnMorte">✝️ − Morte / perda</button>
+    </div>
+    <p class="dica">Compras e vendas entram sozinhas pelo Caixa: "comprei 15 novilhas por 45 mil", "vendi 10 bois por 32 mil reais". Fale sempre a quantidade de cabeças.</p>
+    <div id="rebanhoMov"></div>
+  </div>
   <div class="card">
     <h2>Caixa do mês</h2>
     <input type="month" id="mesResumo">
@@ -226,6 +231,17 @@
   <div class="card">
     <h2>Rebanho</h2>
     <div id="resumoRebanho"></div>
+  </div>
+
+  <div class="card">
+    <h2>📈 Evolução dos animais</h2><p class="dica">Todas as pesagens de cada animal e o ganho de peso por dia (GMD). O GMD só fica certo quando o mesmo número sempre é o mesmo animal (ex.: número do brinco).</p>
+    <input id="filtroAnimal" placeholder="Filtrar por animal (ex.: 4)">
+    <div id="listaAnimais" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <h2>📋 Lançamentos do mês</h2>
+    <div class="linha"><input type="month" id="filtroMesCusto"></div>
+    <div id="listaCustos" style="margin-top:10px"></div>
   </div>
 </section>
 
@@ -289,7 +305,7 @@
   <button data-aba="pesagem" class="ativo"><span>⚖️</span>Pesagem</button>
   <button data-aba="custos"><span>💰</span>Caixa</button>
   <button data-aba="hoje"><span>📅</span>Hoje</button>
-  <button data-aba="historico"><span>📋</span>Histórico</button>
+  <button data-aba="calculo"><span>🧮</span>Cálculo</button>
   <button data-aba="resumo"><span>📊</span>Resumo</button>
   <button data-aba="backup"><span>💾</span>Backup</button>
 </nav>
@@ -436,16 +452,17 @@ const CATEGORIAS_PADRAO=[
   {tipo:'gasto',nome:'Manutenção',palavras:'manutencao,conserto,consertar,arrumar,peca,pecas,pneu,pneus,camara de ar,cerca,arame,arame liso,arame farpado,grampo,esticador,isolador,cerca eletrica,eletrificador,oleo,oleo de motor,oleo hidraulico,graxa,filtro,filtros,mecanico,oficina,trator,bomba,solda,rolamento,correia,bateria,retifica,borracharia,borracheiro,lamina,corrente,revisao,caminhonete,camionete,carro,hilux,ranger,amarok,toro,strada'},
   {tipo:'gasto',nome:'Internet / Telefone',palavras:'internet,celular,telefone,radio,antena,starlink,recarga,credito de celular,plano'},
   {tipo:'gasto',nome:'Mercado / Casa',palavras:'mercado,supermercado,compras,rancho,alimento,alimentacao,comida,carne,gas de cozinha,botijao de gas,limpeza,farmacia'},
-  {tipo:'gasto',nome:'Compra de animais',peso:0.4,palavras:'bezerro,bezerros,bezerra,bezerras,garrote,garrotes,novilha,novilhas,novilho,novilhos,boi,bois,vaca,vacas,touro,touros,gado,matriz,matrizes,reprodutor,cavalo,egua,burro,muar,leilao,lote de gado,cabecas,cabeca'},
+  {tipo:'gasto',nome:'Compra de animais',peso:0.4,palavras:'bezerro,bezerros,bezerra,bezerras,bezerrada,garrote,garrotes,garrotada,novilha,novilhas,novilhada,novilho,novilhos,boi,bois,boiada,boi magro,boi gordo,vaca,vacas,vacada,vaca de cria,vaca parida,vaca prenhe,vaca de descarte,touro,touros,reprodutor,reprodutores,gado,rebanho,lote de gado,matriz,matrizes,res,reses,cabeca,cabecas,animal,animais,nelore,angus,brangus,senepol,guzera,tabapua,girolando,cruzado,mestico,leilao,cavalo,egua,potro,burro,muar'},
   {tipo:'gasto',nome:'Outros gastos',palavras:''},
-  {tipo:'receita',nome:'Venda de animais',palavras:'boi,bois,vaca,vacas,bezerro,bezerros,bezerra,bezerras,garrote,garrotes,novilha,novilhas,novilho,novilhos,touro,gado,arroba,arrobas,cabeca,cabecas,frigorifico,abate,leilao,descarte,matriz,matrizes,cavalo,egua'},
-  {tipo:'receita',nome:'Venda de leite',palavras:'leite,laticinio,litros de leite'},
+  {tipo:'receita',nome:'Venda de animais',palavras:'bezerro,bezerros,bezerra,bezerras,bezerrada,garrote,garrotes,garrotada,novilha,novilhas,novilhada,novilho,novilhos,boi,bois,boiada,boi magro,boi gordo,vaca,vacas,vacada,vaca de cria,vaca parida,vaca prenhe,vaca de descarte,touro,touros,reprodutor,reprodutores,gado,rebanho,lote de gado,matriz,matrizes,res,reses,cabeca,cabecas,animal,animais,nelore,angus,brangus,senepol,guzera,tabapua,girolando,cruzado,mestico,leilao,cavalo,egua,potro,burro,muar,arroba,arrobas,frigorifico,frigorificos,jbs,minerva,marfrig,friboi,abate,abati,abatido,descarte,romaneio,boi gordo vendido'},
+  {tipo:'receita',nome:'Venda de leite',palavras:'leite,laticinio,laticinios,litros de leite,coleta de leite,tanque de leite,queijo,requeijao'},
   {tipo:'receita',nome:'Arrendamento recebido',palavras:'arrendamento,aluguel,pasto,pastoreio,parceria'},
   {tipo:'receita',nome:'Venda de grãos / produtos',palavras:'soja,milho,sorgo,feno,silagem,esterco,adubo organico,madeira,lenha,eucalipto'},
   {tipo:'receita',nome:'Outras receitas',palavras:''}
 ];
-const PALAVRAS_RECEITA=['vendi','vendemos','venda','vendido','vendida','vendidos','recebi','recebemos','recebido','recebimento','entrada','entrou'];
-const UNIDADES={ml:'mL',mililitros:'mL',saco:'sacos',sacos:'sacos',sc:'sacos',kg:'kg',quilo:'kg',quilos:'kg',kilos:'kg',litro:'L',litros:'L',l:'L',lt:'L',lts:'L',kwh:'kWh',dose:'doses',doses:'doses',fardo:'fardos',fardos:'fardos',ton:'t',tonelada:'t',toneladas:'t',unidade:'un',unidades:'un',un:'un',cabeca:'cab',cabecas:'cab',rolo:'rolos',rolos:'rolos',frasco:'frascos',frascos:'frascos',dia:'dias',dias:'dias',arroba:'@',arrobas:'@',palheta:'palhetas',palhetas:'palhetas',bezerro:'cab',bezerros:'cab',bezerra:'cab',garrote:'cab',garrotes:'cab',novilha:'cab',novilhas:'cab',boi:'cab',bois:'cab',vaca:'cab',vacas:'cab',touro:'cab'};
+const PALAVRAS_COMPRA=['comprei','compramos','comprou','compraram','compra','compras','paguei','pagamos','gastei','gastamos','adquiri','peguei'];
+const PALAVRAS_RECEITA=['vendi','vendemos','vendeu','venderam','venda','vendas','vendido','vendida','vendidos','vendidas','recebi','recebemos','recebeu','recebido','recebida','recebimento','entrada','entrou','entraram','faturei','faturamos','faturamento','abati','abatemos','abatido','abatidos','entreguei','entregamos','negociei','negociamos','depositou','depositaram','deposito','pagaram','caiu','liquidou','liquidaram','ganhei','lucro'];
+const UNIDADES={animal:'cab',animais:'cab',res:'cab',reses:'cab',matriz:'cab',matrizes:'cab',bezerras:'cab',novilhos:'cab',touros:'cab',reprodutores:'cab',ml:'mL',mililitros:'mL',saco:'sacos',sacos:'sacos',sc:'sacos',kg:'kg',quilo:'kg',quilos:'kg',kilos:'kg',litro:'L',litros:'L',l:'L',lt:'L',lts:'L',kwh:'kWh',dose:'doses',doses:'doses',fardo:'fardos',fardos:'fardos',ton:'t',tonelada:'t',toneladas:'t',unidade:'un',unidades:'un',un:'un',cabeca:'cab',cabecas:'cab',rolo:'rolos',rolos:'rolos',frasco:'frascos',frascos:'frascos',dia:'dias',dias:'dias',arroba:'@',arrobas:'@',palheta:'palhetas',palhetas:'palhetas',bezerro:'cab',bezerros:'cab',bezerra:'cab',garrote:'cab',garrotes:'cab',novilha:'cab',novilhas:'cab',boi:'cab',bois:'cab',vaca:'cab',vacas:'cab',touro:'cab'};
 
 function fmtN(v){return Number(v).toLocaleString('pt-BR',{maximumFractionDigits:2});}
 function radical(w){if(w.length<=3||/\d/.test(w))return w; if(w.endsWith('oes')||w.endsWith('aes'))return w.slice(0,-3)+'ao'; if(w.endsWith('ais'))return w.slice(0,-2)+'l'; if(w.endsWith('res')||w.endsWith('zes'))return w.slice(0,-2); if(w.endsWith('s'))return w.slice(0,-1); return w;}
@@ -508,10 +525,10 @@ function lerCustos(texto,cats,tipoPadrao){
 function lerCustosLinha(texto,cats,tipoPadrao){
   tipoPadrao=tipoPadrao||'gasto';
   texto=texto.replace(/\bcada\s+(um|uma)\b/gi,'cada');
-  texto=numerosPorExtenso(texto,{juntarMilhar:true});
+  texto=numerosPorExtenso(texto,{juntarMilhar:true,manterUm:true});
   const prot=protegerCodigos(texto); texto=prot.texto;
   const base=texto.split(/\n|;|,(?=\s)|\s*\+\s*|\s+mais\s+/i).map(s=>s.trim()).filter(Boolean);
-  const segs=[];
+  const segs=[], dicas=[]; let ultimaDica=null;
   const soValor=s=>!semAcento(s.toLowerCase()).replace(/r\$|\d+(?:[.,]\d+)*|\b(reais|real|rs|de|conto|contos|mil)\b/g,'').trim();
   const PREP=new Set(['com','de','em','no','na','nos','nas','pra','pro','para','do','da','dos','das']);
   const DINHEIRO=new Set(['reais','real','conto','contos']);
@@ -566,12 +583,16 @@ function lerCustosLinha(texto,cats,tipoPadrao){
       const anterior=junta[junta.length-1];
       if(!/\d/.test(anterior)||soValor(pc)) junta[junta.length-1]=anterior+' e '+pc; else junta.push(pc);
     });
-    junta.forEach(s=>segs.push(...cortar(s.trim())));
+    junta.forEach(s=>{ const tk=semAcento(s.toLowerCase()).match(/[a-z]+/g)||[];
+      const propria=tk.some(t=>PALAVRAS_COMPRA.includes(t))?'gasto':(tk.some(t=>PALAVRAS_RECEITA.includes(t))?'receita':null);
+      const dica=propria||ultimaDica; ultimaDica=dica;
+      cortar(s.trim()).forEach(pc=>{segs.push(pc);dicas.push(dica);}); });
   });
   // "10 doses, cada por 25" → junta o preço por unidade ao item anterior
-  for(let k=segs.length-1;k>0;k--){ if(/^(cada|a\s+(r\$\s*)?\d|por\s+(r\$\s*)?\d|sendo|total|no total|deu|tudo|valor unitario|preco unitario)/i.test(semAcento(segs[k].toLowerCase()))){segs[k-1]+=' '+segs[k];segs.splice(k,1);} }
+  for(let k=segs.length-1;k>0;k--){ const sk=semAcento(segs[k].toLowerCase()).trim();
+    if(/^(cada|a\s+(r\$\s*)?\d|por\s+(r\$\s*)?\d|sendo|total|no total|deu|tudo|valor unitario|preco unitario)/i.test(sk)||/^\d+\s*(cabecas?|cab|animais|bois|vacas|reses|bezerros|novilhas|garrotes)$/.test(sk)){segs[k-1]+=' '+segs[k];segs.splice(k,1);dicas[k-1]=dicas[k-1]||dicas[k];dicas.splice(k,1);} }
   const out=[];
-  for(const seg of segs){
+  for(let si=0;si<segs.length;si++){ const seg=segs[si];
     const s=semAcento(seg.toLowerCase()).replace(/r\$\s*/g,' rs ').replace(/@/g,' arroba ');
     const toks=s.match(/[a-z]+\d+[a-z0-9]*|\d+(?:[.,]\d+)*|[a-z]+/g)||[];
     let valor=null,qtd=null,unid='',nums=[],preco=null;
@@ -611,12 +632,15 @@ function lerCustosLinha(texto,cats,tipoPadrao){
       if(valor===null && qtd!==null){valor=Math.round(qtd*preco*100)/100; calc=`${fmtN(qtd)} × R$ ${fmtN(preco)} = R$ ${fmtN(valor)}`;}
       else if(valor===null){valor=preco; calc='preço por unidade — confira a quantidade';}
     }
-    const tipo=toks.some(t=>PALAVRAS_RECEITA.includes(t))?'receita':tipoPadrao;
+    let tipo=toks.some(t=>PALAVRAS_RECEITA.includes(t))?'receita':(toks.some(t=>PALAVRAS_COMPRA.includes(t))?'gasto':(dicas[si]||tipoPadrao));
+    if(tipo==='receita'&&!toks.some(t=>PALAVRAS_RECEITA.includes(t))&&dicas[si]==='receita'){ // herdado da frase: só fica receita se combinar
+      const d0=restaurarCodigos(seg,prot.lista); if(!acharCategoria(d0,cats,'receita')&&acharCategoria(d0,cats,'gasto')) tipo='gasto'; }
     const desc=restaurarCodigos(seg,prot.lista).replace(/^(e|mais|\+)\s+/i,'');
     const notas=[]; let cat=acharCategoria(desc,cats,tipo);
     if(!cat){cat=catPadrao(cats,tipo);notas.push('categoria não reconhecida');}
     if(valor===null && /\b(data|valor|categoria|descricao|tipo|quantidade|total|historico)\b/.test(normFrase(desc))) continue; // cabeçalho de planilha
     if(valor===null) notas.push('valor não encontrado');
+    if((cat==='Compra de animais'||cat==='Venda de animais')&&qtd===null) notas.push('quantas cabeças? coloque a quantidade para o controle do rebanho');
     if(calc) notas.push(calc);
     out.push({tipo,categoria:cat,descricao:desc,quantidade:qtd,unidade:unid,valor,nota:notas.join('; ')});
   }
@@ -645,7 +669,7 @@ function migrar(){
     const r=[...resto.filter(c=>c.tipo==='receita'),...fim.filter(c=>c.tipo==='receita')];
     dados.categorias=[...g,...r]; dados.catVersao=2;
   }
-  if(dados.catVersao<4){ // categorias novas entram antes de "Outros"
+  if(dados.catVersao<5){ // categorias novas entram antes de "Outros"
     CATEGORIAS_PADRAO.forEach(d=>{
       if(dados.categorias.some(c=>c.tipo===d.tipo&&c.nome===d.nome)) return;
       const idx=dados.categorias.map(c=>c.tipo).lastIndexOf(d.tipo);
@@ -653,10 +677,10 @@ function migrar(){
       dados.categorias.splice(pos,0,{...d});
     });
   }
-  if(dados.catVersao<4){ // acrescenta palavras novas às categorias padrão (mantém as do usuário)
+  if(dados.catVersao<5){ // acrescenta palavras novas às categorias padrão (mantém as do usuário)
     dados.categorias.forEach(c=>{const d=CATEGORIAS_PADRAO.find(x=>x.tipo===c.tipo&&x.nome===c.nome); if(!d)return;
       const tem=new Set(c.palavras.split(',').map(s=>s.trim()).filter(Boolean)); d.palavras.split(',').forEach(p=>{if(p&&!tem.has(p))tem.add(p);}); c.palavras=[...tem].join(',');});
-    dados.catVersao=4;
+    dados.catVersao=5;
   }
   dados.custos.forEach(c=>{if(!c.tipo)c.tipo='gasto'; if(c.categoria==='Outros')c.categoria='Outros gastos';});
 }
@@ -679,9 +703,9 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(x=>x.classList.remove('ativo'));b.classList.add('ativo');
   document.querySelectorAll('.aba').forEach(a=>a.classList.remove('ativa'));
   document.getElementById('aba-'+b.dataset.aba).classList.add('ativa');
-  if(b.dataset.aba==='historico') renderHistorico();
+  if(b.dataset.aba==='calculo') renderCalculo();
   if(b.dataset.aba==='hoje') renderHoje();
-  if(b.dataset.aba==='resumo') renderResumo();
+  if(b.dataset.aba==='resumo'){ renderResumo(); renderHistorico(); }
   if(b.dataset.aba==='backup') renderBackup();
   window.scrollTo(0,0);
 });
@@ -894,7 +918,7 @@ function renderHistorico(){
 }
 document.getElementById('filtroAnimal').oninput=renderHistorico;
 document.getElementById('filtroMesCusto').oninput=renderHistorico;
-document.getElementById('aba-historico').addEventListener('click',e=>{
+document.getElementById('aba-resumo').addEventListener('click',e=>{
   const p=e.target.dataset.delPeso, c=e.target.dataset.delCusto;
   if(p&&confirm('Apagar esta pesagem?')){snap('Apagar pesagem');dados.pesagens=dados.pesagens.filter(x=>x.id!==p);marcarApagado(p);gravar();renderHistorico();sincronizar();}
   if(c&&confirm('Apagar este lançamento?')){snap('Apagar lançamento');dados.custos=dados.custos.filter(x=>x.id!==c);marcarApagado(c);gravar();renderHistorico();sincronizar();}
@@ -903,7 +927,7 @@ document.getElementById('aba-historico').addEventListener('click',e=>{
 /* ================== DESFAZER ================== */
 const pilhaDesfazer=[];
 function snap(rotulo){
-  pilhaDesfazer.push({rotulo,p:JSON.stringify(dados.pesagens),c:JSON.stringify(dados.custos)});
+  pilhaDesfazer.push({rotulo,p:JSON.stringify(dados.pesagens),c:JSON.stringify(dados.custos),m:JSON.stringify(dados.movimentos||[])});
   if(pilhaDesfazer.length>20) pilhaDesfazer.shift(); atualizarDesfazer();
 }
 function atualizarDesfazer(){const b=document.getElementById('btnDesfazer'); b.disabled=!pilhaDesfazer.length; b.style.opacity=pilhaDesfazer.length?1:.35;}
@@ -916,6 +940,7 @@ function desfazer(){
     antes.forEach(x=>{ if(!idsAgora.has(x.id)){ x.sinc=false; dados.apagados=(dados.apagados||[]).filter(i=>i!==x.id); } }); // o que saiu volta
     dados[lista]=antes;
   });
+  if(s.m!=null) dados.movimentos=JSON.parse(s.m);
   gravar(); atualizarDesfazer(); fecharBarra(); toast('↶ Desfeito: '+s.rotulo);
   const aba=(document.querySelector('nav button.ativo')||{}).dataset; if(aba){ if(aba.aba==='hoje')renderHoje(); if(aba.aba==='historico')renderHistorico(); if(aba.aba==='resumo')renderResumo(); if(aba.aba==='backup')renderBackup(); }
   sincronizar();
@@ -941,14 +966,13 @@ function resumoPesos(lista){ // lista de {animal,peso}
   const pesos=Object.values(ult); const total=pesos.reduce((s,v)=>s+v,0);
   return {animais,total,media:animais?total/animais:0,arrobas:arrobas(total)};
 }
-function rendimento(){const v=paraNumero(document.getElementById('simRend').value); return (isNaN(v)||v<=0)?0.5:v/100;}
 const arrobaMorta=kg=>kg*rendimento()/KG_ARROBA_CARCACA;
-const txtArrobas=kg=>`${fmtA(arrobas(kg))} @ viva · ${fmtA(arrobaMorta(kg))} @ morta`;
+const txtArrobas=kg=>`${fmtA(arrobas(kg))} @ viva · carcaça ${fmt(kg*rendimento(),0)} kg = ${fmtA(arrobaMorta(kg))} @ morta`;
 function htmlResumo(r){
   if(!r.animais) return '';
   return `🐂 <b>${r.animais}</b> animal(is)<br>
     Média: <b>${fmt(r.media)} kg</b> · <b>${fmtA(arrobas(r.media))} @ viva</b> · <b>${fmtA(arrobaMorta(r.media))} @ morta</b><br>
-    Total: <b>${fmt(r.total,0)} kg</b> · ${fmtA(r.arrobas)} @ viva · ${fmtA(arrobaMorta(r.total))} @ morta<br>
+    Total: <b>${fmt(r.total,0)} kg</b> vivos · ${fmtA(r.arrobas)} @ viva · carcaça ${fmt(r.total*rendimento(),0)} kg · ${fmtA(arrobaMorta(r.total))} @ morta<br>
     <span class="arroba">@ viva = peso ÷ 30 · @ morta = peso × ${fmt(rendimento()*100)}% de rendimento ÷ 15</span>`;
 }
 function atualizarResumoPreview(){
@@ -957,24 +981,80 @@ function atualizarResumoPreview(){
 }
 new MutationObserver(atualizarResumoPreview).observe(document.getElementById('previewPeso'),{childList:true});
 document.getElementById('previewPeso').addEventListener('input',e=>{ if(e.target.classList.contains('pp')){const v=paraNumero(e.target.value); const a=e.target.parentNode.querySelector('.pArr'); if(a) a.textContent=isNaN(v)?'':txtArrobas(v);} atualizarResumoPreview(); });
-let simTipo='viva';
-document.querySelectorAll('#simTipo button').forEach(b=>b.onclick=()=>{simTipo=b.dataset.t;document.querySelectorAll('#simTipo button').forEach(x=>x.classList.toggle('on',x===b));salvarSim();renderSimulador();});
-function salvarSim(){dados.simulador={tipo:simTipo,preco:document.getElementById('simPreco').value,rend:document.getElementById('simRend').value};gravar();}
-document.getElementById('simPreco').addEventListener('input',()=>{salvarSim();renderSimulador();});
-document.getElementById('simRend').addEventListener('change',()=>{salvarSim();renderHoje();});
-document.getElementById('simRend').addEventListener('input',()=>{salvarSim();renderSimulador();});
-function renderSimulador(){
-  const ps=dados.pesagens.filter(x=>x.data===diaSel()); const r=resumoPesos(ps);
-  const preco=paraNumero(document.getElementById('simPreco').value), rend=paraNumero(document.getElementById('simRend').value)/100;
-  const out=document.getElementById('simResultado'), dica=document.getElementById('simDica');
-  if(!r.animais){out.innerHTML='Nenhum animal pesado neste dia.';dica.textContent='';return;}
-  let arr, txt;
-  if(simTipo==='viva'){ arr=r.total/KG_ARROBA_VIVA; txt=`${fmt(r.total,0)} kg vivos ÷ 30 = <b>${fmtA(arr)} @ viva</b>`; dica.textContent='@ viva: o comprador paga pelo peso do animal vivo, 30 kg = 1 @.'; }
-  else { const carc=r.total*(isNaN(rend)?0.5:rend); arr=carc/KG_ARROBA_CARCACA; txt=`${fmt(r.total,0)} kg vivos × ${fmt((isNaN(rend)?0.5:rend)*100)}% = ${fmt(carc,0)} kg de carcaça ÷ 15 = <b>${fmtA(arr)} @ morta</b>`; dica.textContent='@ morta: o frigorífico paga pela carcaça, 15 kg = 1 @. Com rendimento de 50%, dá o mesmo número de @ que a regra dos 30 kg vivos.'; }
-  if(isNaN(preco)){ out.innerHTML=`${txt}<br><span class="arroba">Digite o preço oferecido por @ para ver o valor.</span>`; return; }
-  const total=arr*preco;
-  out.innerHTML=`${txt}<br>Valor total: <b style="font-size:20px">${R$(total)}</b><br>Por animal (média): <b>${R$(total/r.animais)}</b> · ${r.animais} animal(is)`;
+/* ---------- Cálculo de venda: propostas com ou sem frete ---------- */
+function propostas(){ if(!dados.propostas||!dados.propostas.length) dados.propostas=[{tipo:'morta',preco:'',rend:'50',frete:'comprador',valorFrete:'',modoFrete:'total'}]; return dados.propostas; }
+function rendimento(){ const v=paraNumero((propostas()[0]||{}).rend); return (isNaN(v)||v<=0)?0.5:v/100; }
+function animaisCalculo(){
+  const d=document.getElementById('calcDia').value||hoje(), lote=document.getElementById('calcLote').value;
+  return dados.pesagens.filter(x=>x.data===d&&(!lote||(x.lote||'')===lote));
 }
+function calcProposta(pr,r){
+  const preco=paraNumero(pr.preco); const rend=(()=>{const v=paraNumero(pr.rend);return (isNaN(v)||v<=0)?0.5:v/100;})();
+  const arr=pr.tipo==='viva'?r.total/KG_ARROBA_VIVA:r.total*rend/KG_ARROBA_CARCACA;
+  const vf=paraNumero(pr.valorFrete); const frete=pr.frete==='vendedor'&&!isNaN(vf)?(pr.modoFrete==='cabeca'?vf*r.animais:vf):0;
+  if(isNaN(preco)) return {arr,rend,frete,ok:false};
+  const bruto=arr*preco, liquido=bruto-frete;
+  return {arr,rend,frete,bruto,liquido,ok:true,porAnimal:liquido/r.animais,precoLiq:arr?liquido/arr:0,pct:bruto?frete/bruto*100:0};
+}
+function renderCalculo(){
+  const dia=document.getElementById('calcDia'); if(!dia.value) dia.value=diaSel?diaSel():hoje();
+  const sel=document.getElementById('calcLote'), atual=sel.value;
+  const lotes=[...new Set(dados.pesagens.filter(x=>x.data===dia.value).map(x=>x.lote||'').filter(Boolean))];
+  sel.innerHTML='<option value="">Todos</option>'+lotes.map(l=>`<option ${l===atual?'selected':''}>${esc(l)}</option>`).join('');
+  const r=resumoPesos(animaisCalculo());
+  document.getElementById('calcResumo').innerHTML=r.animais?htmlResumo(r):'Nenhum animal pesado neste dia. Escolha outro dia acima.';
+  const box=document.getElementById('propostas'); box.innerHTML='';
+  propostas().forEach((pr,k)=>{
+    const c=document.createElement('div'); c.className='card'; c.dataset.k=k;
+    c.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Proposta ${k+1}</h2>${k?'<button class="perigo mini pRem">✕ Tirar</button>':''}</div>
+      <div class="tipo" style="margin-top:10px" data-campo="tipo"><button data-v="viva">@ viva (÷30)</button><button data-v="morta">@ morta (carcaça ÷15)</button></div>
+      <div class="linha">
+        <div><label>Preço por @ (R$)</label><input class="pPreco" inputmode="decimal" placeholder="ex.: 380" value="${esc(pr.preco)}"></div>
+        <div class="pRendBox"><label>Rendimento de carcaça (%)</label><input class="pRend" inputmode="decimal" placeholder="50" value="${esc(pr.rend)}"></div>
+      </div>
+      <label>Frete</label>
+      <div class="tipo" data-campo="frete"><button data-v="comprador">🚚 Comprador busca</button><button data-v="vendedor">💸 Eu pago o frete</button></div>
+      <div class="linha pFreteBox">
+        <div><label>Valor do frete (R$)</label><input class="pFrete" inputmode="decimal" placeholder="ex.: 2500" value="${esc(pr.valorFrete)}"></div>
+        <div><label>O valor é</label><select class="pModo"><option value="total">Total da carga</option><option value="cabeca">Por animal</option></select></div>
+      </div>
+      <div class="resumoPeso pRes" style="margin-top:12px"></div>`;
+    const marcar=()=>{ c.querySelectorAll('.tipo').forEach(t=>t.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===pr[t.dataset.campo])));
+      c.querySelector('.pRendBox').style.opacity=pr.tipo==='morta'?1:.45; c.querySelector('.pFreteBox').hidden=pr.frete!=='vendedor'; c.querySelector('.pModo').value=pr.modoFrete||'total'; };
+    c.querySelectorAll('.tipo button').forEach(b=>b.onclick=()=>{pr[b.parentNode.dataset.campo]=b.dataset.v; marcar(); gravar(); calcular();});
+    c.querySelector('.pPreco').oninput=e=>{pr.preco=e.target.value;gravar();calcular();};
+    c.querySelector('.pRend').oninput=e=>{pr.rend=e.target.value;gravar();calcular();};
+    c.querySelector('.pFrete').oninput=e=>{pr.valorFrete=e.target.value;gravar();calcular();};
+    c.querySelector('.pModo').onchange=e=>{pr.modoFrete=e.target.value;gravar();calcular();};
+    const rem=c.querySelector('.pRem'); if(rem) rem.onclick=()=>{propostas().splice(k,1);gravar();renderCalculo();};
+    marcar(); box.appendChild(c);
+  });
+  calcular();
+}
+function calcular(){
+  const r=resumoPesos(animaisCalculo()); const res=[];
+  propostas().forEach((pr,k)=>{
+    const el=document.querySelector(`#propostas .card[data-k="${k}"] .pRes`); if(!el) return;
+    if(!r.animais){el.innerHTML='Sem animais para calcular.';return;}
+    const x=calcProposta(pr,r);
+    const conta=pr.tipo==='viva'?`${fmt(r.total,0)} kg ÷ 30 = <b>${fmtA(x.arr)} @</b>`:`${fmt(r.total,0)} kg × ${fmt(x.rend*100)}% = ${fmt(r.total*x.rend,0)} kg carcaça ÷ 15 = <b>${fmtA(x.arr)} @</b>`;
+    if(!x.ok){el.innerHTML=conta+'<br><span class="arroba">Digite o preço por @.</span>';return;}
+    el.innerHTML=`${conta}<br>Valor bruto: <b>${R$(x.bruto)}</b><br>`+
+      (pr.frete==='vendedor'?`Frete: <b class="saldo-neg">− ${R$(x.frete)}</b> <span class="arroba">(${fmt(x.pct,1)}% do valor · ${R$(x.frete/r.animais)} por animal)</span><br>`:`Frete: <b>por conta do comprador</b><br>`)+
+      `Você recebe: <b style="font-size:20px">${R$(x.liquido)}</b><br>Por animal: <b>${R$(x.porAnimal)}</b> · @ líquida: <b>${R$(x.precoLiq)}</b>`;
+    res.push({k,...x});
+  });
+  const comp=document.getElementById('calcComparacao');
+  if(res.length>=2){
+    res.sort((a,b)=>b.liquido-a.liquido); const m=res[0];
+    comp.hidden=false;
+    comp.innerHTML=`<h2>🏆 Comparação</h2>`+res.map((x,i)=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--borda)"><span>${i===0?'🥇 ':''}Proposta ${x.k+1}</span><b>${R$(x.liquido)}</b></div>`).join('')+
+      `<p style="margin:10px 0 0">A <b>Proposta ${m.k+1}</b> rende <b class="saldo-pos">${R$(m.liquido-res[1].liquido)}</b> a mais que a Proposta ${res[1].k+1}${r.animais?` (${R$((m.liquido-res[1].liquido)/r.animais)} por animal)`:''}.</p>`;
+  } else comp.hidden=true;
+}
+document.getElementById('btnAddProposta').onclick=()=>{ const b=propostas()[propostas().length-1]||{}; propostas().push({tipo:b.tipo==='morta'?'viva':'morta',preco:'',rend:b.rend||'50',frete:'comprador',valorFrete:'',modoFrete:'total'}); gravar(); renderCalculo(); };
+document.getElementById('calcDia').onchange=renderCalculo;
+document.getElementById('calcLote').onchange=()=>{ calcular(); document.getElementById('calcResumo').innerHTML=htmlResumo(resumoPesos(animaisCalculo()))||'Nenhum animal neste lote.'; };
 
 /* ================== HOJE (editável) ================== */
 function editarRegistro(lista,id,campos){
@@ -995,7 +1075,6 @@ function renderHoje(){
     Gastos <b>${R$(g)}</b>${r?` · Receitas <b class="receita">${R$(r)}</b>`:''}`;
   document.getElementById('resumoPesoDia').innerHTML=htmlResumo(resumoPesos(ps))||'';
   document.getElementById('resumoPesoDia').hidden=!ps.length;
-  renderSimulador();
   const hp=document.getElementById('hojePesagens');
   hp.innerHTML=ps.length?'':'<div class="vazio">Nenhuma pesagem neste dia</div>';
   ps.forEach(p=>{
@@ -1032,7 +1111,7 @@ function renderHoje(){
 }
 function renderResumoDia(){
   const d=diaSel(); const ps=dados.pesagens.filter(x=>x.data===d), cs=dados.custos.filter(x=>x.data===d);
-  document.getElementById('resumoPesoDia').innerHTML=htmlResumo(resumoPesos(ps))||''; renderSimulador();
+  document.getElementById('resumoPesoDia').innerHTML=htmlResumo(resumoPesos(ps))||'';
   const g=cs.filter(c=>c.tipo!=='receita').reduce((s,c)=>s+c.valor,0), r=cs.filter(c=>c.tipo==='receita').reduce((s,c)=>s+c.valor,0);
   document.getElementById('resumoDia').innerHTML=`<b>${d===hoje()?'Hoje':dataBR(d)}</b>: ${ps.length} pesagem(ns) · ${cs.length} lançamento(s)<br>Gastos <b>${R$(g)}</b>${r?` · Receitas <b class="receita">${R$(r)}</b>`:''}`;
 }
@@ -1046,7 +1125,53 @@ function barras(itens,verde){
   return itens.map(([n,v])=>`<div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(n)}</span><b class="${v<0?'saldo-neg':(verde?'saldo-pos':'')}">${R$(v)}</b></div>
     <div class="barra-fundo"><div class="barra" style="width:${Math.max(2,Math.abs(v)/max*100)}%;${v<0?'background:var(--vermelho)':(verde?'background:var(--pos)':'')}"></div></div>`).join('');
 }
+/* ================== REBANHO: compras, vendas, nascimentos, mortes ================== */
+function ehAnimal(c){return c.categoria==='Compra de animais'||c.categoria==='Venda de animais';}
+function movimentosRebanho(){
+  const ini=dados.estoque&&dados.estoque.data||'0000-00-00';
+  const l=[];
+  dados.custos.filter(c=>ehAnimal(c)&&c.data>=ini).forEach(c=>l.push({id:c.id,data:c.data,tipo:c.tipo==='receita'?'venda':'compra',qtd:c.quantidade,valor:c.valor,desc:c.descricao,deCaixa:true}));
+  (dados.movimentos||[]).filter(m=>m.data>=ini).forEach(m=>l.push(m));
+  return l.sort((a,b)=>b.data.localeCompare(a.data));
+}
+function renderRebanho(){
+  const est=dados.estoque||{}; document.getElementById('estInicial').value=est.qtd??''; document.getElementById('estData').value=est.data||'';
+  const mov=movimentosRebanho(); const soma=(t,campo)=>mov.filter(m=>m.tipo===t).reduce((s,m)=>s+(+m[campo]||0),0);
+  const cC=soma('compra','qtd'), vC=soma('compra','valor'), cV=soma('venda','qtd'), vV=soma('venda','valor'), nasc=soma('nascimento','qtd'), mort=soma('morte','qtd');
+  const semQtd=mov.filter(m=>(m.tipo==='compra'||m.tipo==='venda')&&!m.qtd).length;
+  const atual=(+est.qtd||0)+cC-cV+nasc-mort;
+  const mes=document.getElementById('mesResumo').value||mesAtual();
+  const gastoMes=dados.custos.filter(c=>c.data.startsWith(mes)&&c.tipo!=='receita'&&!ehAnimal(c)).reduce((s,c)=>s+c.valor,0);
+  document.getElementById('rebanhoAtual').innerHTML=`Na fazenda agora: <b style="font-size:22px">${fmt(atual,0)}</b> cabeça(s)<br>
+    <span class="arroba">${est.qtd!=null&&est.qtd!==''?`${fmt(+est.qtd,0)} no início`:'(coloque as cabeças do início)'} + ${fmt(cC,0)} compradas − ${fmt(cV,0)} vendidas + ${fmt(nasc,0)} nascidas − ${fmt(mort,0)} mortes</span><br>
+    🛒 Compras: <b>${fmt(cC,0)} cab</b> · ${R$(vC)}${cC?` · <b>${R$(vC/cC)} por cabeça</b>`:''}<br>
+    💵 Vendas: <b>${fmt(cV,0)} cab</b> · <span class="receita">${R$(vV)}</span>${cV?` · <b>${R$(vV/cV)} por cabeça</b>`:''}<br>
+    Saldo de animais (vendas − compras): <b class="${vV-vC>=0?'saldo-pos':'saldo-neg'}">${R$(vV-vC)}</b><br>
+    Manutenção em ${mes.split('-').reverse().join('/')}: ${R$(gastoMes)}${atual>0?` · <b>${R$(gastoMes/atual)} por cabeça</b>`:''} <span class="arroba">(gastos do mês sem compra de animais)</span>`+
+    (semQtd?`<br><span class="nota">⚠️ ${semQtd} compra/venda sem quantidade de cabeças — corrija na aba Hoje.</span>`:'');
+  const box=document.getElementById('rebanhoMov');
+  const ic={compra:'🛒 Compra',venda:'💵 Venda',nascimento:'🐄 Nascimento',morte:'✝️ Morte'};
+  box.innerHTML=mov.length?`<table style="margin-top:10px"><tbody>${mov.slice(0,30).map(m=>`<tr><td>${dataBR(m.data).slice(0,5)}</td><td>${ic[m.tipo]}<br><span class="arroba">${esc(m.desc||m.obs||'')}</span></td>
+      <td class="num">${m.qtd!=null?fmt(m.qtd,0)+' cab':'?'}${m.valor?`<br><span class="arroba">${R$(m.valor)}</span>`:''}</td>
+      <td>${m.deCaixa?'':`<button class="perigo mini" data-del-mov="${m.id}">✕</button>`}</td></tr>`).join('')}</tbody></table>`:'';
+}
+document.getElementById('estInicial').onchange=document.getElementById('estData').onchange=()=>{
+  dados.estoque={qtd:document.getElementById('estInicial').value.trim()===''?null:parseInt(document.getElementById('estInicial').value),data:document.getElementById('estData').value||hoje()};
+  gravar(); renderRebanho();
+};
+function novoMovimento(tipo){
+  const q=prompt(tipo==='nascimento'?'Quantos bezerros nasceram?':'Quantos animais morreram / foram perdidos?','1'); if(q==null) return;
+  const n=parseInt(q); if(!(n>0)) return toast('Quantidade inválida');
+  const obs=prompt('Observação (opcional):','')||'';
+  snap(tipo==='nascimento'?'Nascimento':'Morte'); (dados.movimentos=dados.movimentos||[]).push({id:novoId(),data:hoje(),tipo,qtd:n,obs}); gravar(); renderRebanho();
+  barraDesfazer(tipo==='nascimento'?`🐄 ${n} nascimento(s) lançado(s)`:`✝️ ${n} morte(s) lançada(s)`);
+}
+document.getElementById('btnNasc').onclick=()=>novoMovimento('nascimento');
+document.getElementById('btnMorte').onclick=()=>novoMovimento('morte');
+document.getElementById('rebanhoMov').addEventListener('click',e=>{const id=e.target.dataset.delMov; if(id&&confirm('Apagar este lançamento do rebanho?')){snap('Apagar movimento');dados.movimentos=dados.movimentos.filter(m=>m.id!==id);gravar();renderRebanho();}});
+
 function renderResumo(){
+  renderRebanho();
   const mes=document.getElementById('mesResumo').value||mesAtual();
   const doMes=dados.custos.filter(c=>c.data.startsWith(mes));
   const soma=(l,t)=>l.filter(c=>(c.tipo||'gasto')===t).reduce((s,c)=>s+c.valor,0);
@@ -1081,7 +1206,7 @@ function baixar(nome,conteudo,tipo){
   a.href=URL.createObjectURL(blob); a.download=nome; document.body.appendChild(a); a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
 }
-function jsonBackup(){return JSON.stringify({app:'caderno-fazenda',versao:2,gerado:new Date().toISOString(),pesagens:dados.pesagens,custos:dados.custos,categorias:dados.categorias,catVersao:dados.catVersao},null,1);}
+function jsonBackup(){return JSON.stringify({app:'caderno-fazenda',versao:2,gerado:new Date().toISOString(),pesagens:dados.pesagens,custos:dados.custos,categorias:dados.categorias,catVersao:dados.catVersao,estoque:dados.estoque,movimentos:dados.movimentos||[]},null,1);}
 function csv(linhas){return '﻿'+linhas.map(l=>l.map(v=>{v=v==null?'':String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(';')).join('\n');}
 const nBR=v=>v==null?'':String(v).replace('.',',');
 function csvPesagens(){return csv([['Data','Animal','Peso (kg)','Lote'],...dados.pesagens.slice().sort((a,b)=>a.data.localeCompare(b.data)).map(p=>[dataBR(p.data),p.animal,nBR(p.peso),p.lote])]);}
@@ -1112,6 +1237,8 @@ document.getElementById('arquivoRestaurar').onchange=e=>{
       snap('Restaurar backup');
       const np=d.pesagens.filter(x=>!idsP.has(x.id)), nc=d.custos.filter(x=>!idsC.has(x.id));
       dados.pesagens.push(...np); dados.custos.push(...nc);
+      if(d.movimentos){const im=new Set((dados.movimentos||[]).map(x=>x.id)); dados.movimentos=(dados.movimentos||[]).concat(d.movimentos.filter(x=>!im.has(x.id)));}
+      if(d.estoque&&!dados.estoque) dados.estoque=d.estoque;
       if(d.categorias&&d.categorias.length){dados.categorias=d.categorias;dados.catVersao=d.catVersao;}
       migrar();
       gravar(); renderBackup(); toast(`Restaurado: ${np.length} pesagens e ${nc.length} lançamentos`);
@@ -1153,7 +1280,7 @@ carregar();
 ['dataPeso','dataCusto'].forEach(id=>document.getElementById(id).value=hoje());
 document.getElementById('mesResumo').value=mesAtual();
 document.getElementById('diaHoje').value=hoje();
-if(dados.simulador){simTipo=dados.simulador.tipo||'viva';document.getElementById('simPreco').value=dados.simulador.preco||'';document.getElementById('simRend').value=dados.simulador.rend||'50';document.querySelectorAll('#simTipo button').forEach(x=>x.classList.toggle('on',x.dataset.t===simTipo));}
+document.getElementById('calcDia').value=hoje();
 document.getElementById('filtroMesCusto').value=mesAtual();
 atualizarDesfazer(); ligarMic('btnMicPeso','txtPeso'); ligarMic('btnMicCusto','txtCusto');
 /* ================== IMPORTAR PLANILHA / FOTO (sem IA, roda no próprio celular) ================== */
