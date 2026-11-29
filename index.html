@@ -243,25 +243,29 @@ function paraNumero(s){
   else s=s.replace(',','.');
   return parseFloat(s);
 }
-const ORDINAIS={primeiro:1,primeira:1,segundo:2,segunda:2,terceiro:3,terceira:3,quarto:4,quarta:4,quinto:5,quinta:5,sexto:6,sexta:6,setimo:7,setima:7,oitavo:8,oitava:8,nono:9,nona:9,decimo:10,decima:10};
+const ORDINAIS={primeiro:1,primeira:1,segundo:2,segunda:2,terceiro:3,terceira:3,quarto:4,quarta:4,quinto:5,quinta:5,sexto:6,sexta:6,setimo:7,setima:7,oitavo:8,oitava:8,nono:9,nona:9,decimo:10,decima:10,vigesimo:20,vigesima:20,trigesimo:30,trigesima:30,quadragesimo:40,quinquagesimo:50};
 const CARDINAIS={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,catorze:14,quatorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20};
 const ANIMAIS=new Set(['boi','bois','gado','vaca','vacas','novilha','novilho','bezerro','bezerra','garrote','touro','animal','cabeca','brinco','numero','n','nr','num']);
 const FILLER_ID=new Set(['numero','n','nr','num','de','do','da']);
+const CORRECAO=new Set(['nao','pera','espera','peraí','perai','errei','errado','corrigindo','corrige','digo','melhor','verdade','opa','ops']);
 
 function lerPesagens(texto){
   let t=semAcento(texto.toLowerCase());
-  t=t.replace(/(\d+)\s*(º|ª|°|o\b)/g,' ord$1 ');
+  t=t.replace(/(\d+)(?:\s*[ºª°]|[oa]\b)/g,' ord$1 ');
   const tokens=t.match(/ord\d+|\d+(?:[.,]\d+)*|[a-z]+/g)||[];
-  const out=[]; let idAtual=null; let ultimoId=0;
+  const out=[]; let idAtual=null; let ultimoId=0; let corrigir=false; let idDeOrdinal=false;
   for(let i=0;i<tokens.length;i++){
     const tk=tokens[i];
-    if(/^ord\d+$/.test(tk)){idAtual=parseInt(tk.slice(3));continue;}
+    if(CORRECAO.has(tk)){ if(out.length) corrigir=true; continue; }
+    if(/^ord\d+$/.test(tk)){idAtual=parseInt(tk.slice(3));idDeOrdinal=true;continue;}
     if(ORDINAIS[tk]){
       let n=ORDINAIS[tk];
-      if(n===10 && ORDINAIS[tokens[i+1]] && ORDINAIS[tokens[i+1]]<10){n+=ORDINAIS[tokens[i+1]];i++;}
-      idAtual=n;continue;
+      if(n>=10 && ORDINAIS[tokens[i+1]] && ORDINAIS[tokens[i+1]]<10){n+=ORDINAIS[tokens[i+1]];i++;}
+      idAtual=n;idDeOrdinal=true;continue;
     }
     if(ANIMAIS.has(tk)){
+      // "primeiro boi 250": o número do animal já veio do ordinal, então o próximo número é o peso
+      if(idDeOrdinal) continue;
       let j=i+1; while(j<tokens.length && FILLER_ID.has(tokens[j])) j++;
       const prox=tokens[j];
       if(prox!==undefined && /^\d+$/.test(prox)){idAtual=prox;i=j;continue;}
@@ -269,14 +273,21 @@ function lerPesagens(texto){
       continue;
     }
     if(/^\d/.test(tk)){
-      const peso=paraNumero(tk); const notas=[];
-      let id;
+      const peso=paraNumero(tk);
+      if(corrigir && out.length){
+        const ult=out[out.length-1];
+        if(idAtual!==null) ult.animal=String(idAtual);
+        ult.peso=peso; ult.nota=(peso<20||peso>1500)?'peso fora do normal':'';
+        ult.corrigido=true; ultimoId=ult.animal;
+        corrigir=false; idAtual=null; idDeOrdinal=false; continue;
+      }
+      const notas=[]; let id;
       if(idAtual!==null){id=String(idAtual);}
       else{id=String((parseInt(ultimoId)||0)+1);notas.push('número do animal deduzido — confira');}
       if(peso<20||peso>1500) notas.push('peso fora do normal');
       if(out.some(o=>o.animal===id)) notas.push('animal repetido nesta pesagem');
       out.push({animal:id,peso,nota:notas.join('; ')});
-      ultimoId=id; idAtual=null; continue;
+      ultimoId=id; idAtual=null; idDeOrdinal=false; continue;
     }
   }
   return out;
@@ -629,7 +640,10 @@ function lerEditorCategorias(){
 document.getElementById('btnSalvarCategorias').onclick=()=>{lerEditorCategorias();gravar();toast('Categorias salvas');};
 document.getElementById('btnApagarTudo').onclick=()=>{
   if(confirm('Apagar TODAS as pesagens e lançamentos de caixa deste celular?')&&confirm('Tem certeza? Não dá para desfazer.')){
-    dados.pesagens=[];dados.custos=[];gravar();renderBackup();toast('Dados apagados');
+    if(dados.config&&dados.config.url&&confirm('Apagar também da planilha do Google?\n(OK = sim, Cancelar = manter na planilha)')){
+      dados.apagados=(dados.apagados||[]).concat(dados.pesagens.filter(x=>x.sinc).map(x=>x.id),dados.custos.filter(x=>x.sinc).map(x=>x.id));
+    }
+    dados.pesagens=[];dados.custos=[];gravar();renderBackup();toast('Dados apagados');sincronizar(true);
   }
 };
 
