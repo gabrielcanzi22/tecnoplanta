@@ -30,6 +30,7 @@
   #previewCusto td:nth-child(1) select{margin:0!important}
   #previewCusto td:nth-child(2){grid-column:1/4}
   #previewCusto tr.alerta{background:var(--amarelo)} #previewCusto tr.alerta td{background:none}
+  .btnArq{flex:1;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;border-radius:8px;padding:10px;background:var(--verde2);color:var(--verde);cursor:pointer}
   .rot{font-size:11px;color:var(--cinza);display:block;margin-bottom:2px}
   .saldo-pos{color:var(--pos)}.saldo-neg{color:var(--vermelho)}
   main{padding:14px;max-width:720px;margin:0 auto}
@@ -93,6 +94,12 @@
       <button class="sec" id="btnMicPeso" hidden>🎤 Falar</button>
       <button id="btnLerPeso">Interpretar</button>
     </div>
+    <div class="botoes importar">
+      <label class="btnArq sec">📄 Planilha<input type="file" accept=".xlsx,.xls,.csv,.ods,.txt" data-alvo="Peso" class="inArq" hidden></label>
+      <label class="btnArq sec">📷 Foto<input type="file" accept="image/*" data-alvo="Peso" class="inFoto" hidden></label>
+    </div>
+    <p class="dica statusImport" data-alvo="Peso" hidden></p>
+
   </div>
   <div class="card" id="previewPesoCard" hidden>
     <h2>Confira antes de salvar</h2>
@@ -119,6 +126,12 @@
       <button class="sec" id="btnMicCusto" hidden>🎤 Falar</button>
       <button id="btnLerCusto">Interpretar</button>
     </div>
+    <div class="botoes importar">
+      <label class="btnArq sec">📄 Planilha<input type="file" accept=".xlsx,.xls,.csv,.ods,.txt" data-alvo="Custo" class="inArq" hidden></label>
+      <label class="btnArq sec">📷 Foto<input type="file" accept="image/*" data-alvo="Custo" class="inFoto" hidden></label>
+    </div>
+    <p class="dica statusImport" data-alvo="Custo" hidden></p>
+
   </div>
   <div class="card" id="previewCustoCard" hidden>
     <h2>Confira antes de salvar</h2>
@@ -298,12 +311,22 @@ const FILLER_ID=new Set(['numero','n','nr','num','de','do','da']);
 const CORRECAO=new Set(['nao','pera','espera','peraí','perai','errei','errado','corrigindo','corrige','digo','melhor','verdade','opa','ops']);
 
 function lerPesagens(texto){
+  const datas=[];
+  texto=String(texto).replace(/\t/g,'  ').split('\n').map(l=>{
+    const t=tirarData(l); let linha=t.linha;
+    // linha copiada de planilha: "5   450" ou "A12  380 kg" → animal e peso
+    const m=linha.match(/^\s*([a-z]{0,3}\d+)\s+(\d+(?:[.,]\d+)?)\s*(kg|quilos?)?\s*$/i);
+    if(m) linha=' boi '+m[1]+' '+m[2]+' ';
+    if(t.data){datas.push(t.data); linha=' xqdata'+letrasIdx(datas.length-1)+' '+linha;}
+    return linha;
+  }).join('\n');
   let t=semAcento(numerosPorExtenso(texto,{manterUm:true}).toLowerCase());
   t=t.replace(/(\d+)(?:\s*[ºª°]|[oa]\b)/g,' ord$1 ');
-  const tokens=t.match(/ord\d+|\d+(?:[.,]\d+)*|[a-z]+/g)||[];
-  const out=[]; let idAtual=null; let ultimoId=0; let corrigir=false; let idDeOrdinal=false;
+  const tokens=t.match(/ord\d+|xqdata[a-z]+|[a-z]{1,3}\d+[a-z]?\b|\d+(?:[.,]\d+)*|[a-z]+/g)||[];
+  const out=[]; let idAtual=null; let ultimoId=0; let corrigir=false; let idDeOrdinal=false; let dataAtual=null;
   for(let i=0;i<tokens.length;i++){
     const tk=tokens[i];
+    if(/^xqdata[a-z]+$/.test(tk)){let n=0;for(const ch of tk.slice(6))n=n*26+(ch.charCodeAt(0)-96);dataAtual=datas[n-1];continue;}
     if(CORRECAO.has(tk)){ if(out.length) corrigir=true; continue; }
     if(/^ord\d+$/.test(tk)){idAtual=parseInt(tk.slice(3));idDeOrdinal=true;continue;}
     if(ORDINAIS[tk]){
@@ -316,7 +339,7 @@ function lerPesagens(texto){
       if(idDeOrdinal) continue;
       let j=i+1; while(j<tokens.length && FILLER_ID.has(tokens[j])) j++;
       const prox=tokens[j];
-      if(prox!==undefined && /^\d+$/.test(prox)){idAtual=prox;i=j;continue;}
+      if(prox!==undefined && /^[a-z]{0,3}\d+[a-z]?$/.test(prox)){idAtual=prox.toUpperCase();i=j;continue;}
       if(prox!==undefined && CARDINAIS[prox]){idAtual=String(CARDINAIS[prox]);i=j;continue;}
       continue;
     }
@@ -334,7 +357,7 @@ function lerPesagens(texto){
       else{id=String((parseInt(ultimoId)||0)+1);notas.push('número do animal deduzido — confira');}
       if(peso<20||peso>1500) notas.push('peso fora do normal');
       if(out.some(o=>o.animal===id)) notas.push('animal repetido nesta pesagem');
-      out.push({animal:id,peso,nota:notas.join('; ')});
+      out.push({animal:id,peso,nota:notas.join('; '),data:dataAtual});
       ultimoId=id; idAtual=null; idDeOrdinal=false; continue;
     }
   }
@@ -342,50 +365,125 @@ function lerPesagens(texto){
 }
 
 const CATEGORIAS_PADRAO=[
-  {tipo:'gasto',nome:'Combustível',palavras:'diesel,gasolina,combustivel,etanol,alcool,arla'},
-  {tipo:'gasto',nome:'Ração',palavras:'racao,milho,farelo,silagem,concentrado,soja,caroco,feno'},
-  {tipo:'gasto',nome:'Proteico / Sal',palavras:'proteico,proteinado,suplemento,sal,mineral,nucleo,ureia'},
-  {tipo:'gasto',nome:'Energia',palavras:'luz,energia,eletrica,kwh,conta de luz'},
-  {tipo:'gasto',nome:'Sanidade',palavras:'vacina,vermifugo,remedio,medicamento,veterinario,ivermectina,carrapaticida,antibiotico,aftosa,brucelose,raiva,mosquicida'},
-  {tipo:'gasto',nome:'Reprodução',palavras:'semen,inseminacao,iatf,protocolo,hormonio,palheta,nitrogenio,implante'},
-  {tipo:'gasto',nome:'Pastagem',palavras:'semente,sementes,capim,braquiaria,brachiaria,adubo,adubacao,calcario,gesso,herbicida,rocada,mombaca,piata,formicida'},
-  {tipo:'gasto',nome:'Mão de obra',palavras:'salario,diaria,diarista,peao,funcionario,mao de obra,empregado,vaqueiro'},
-  {tipo:'gasto',nome:'Assistência técnica',palavras:'agronomo,zootecnista,consultoria,consultor,assistencia tecnica'},
-  {tipo:'gasto',nome:'Frete / Transporte',palavras:'frete,caminhao,carreta,transporte,boiadeiro'},
-  {tipo:'gasto',nome:'Impostos e taxas',palavras:'itr,gta,funrural,iagro,sindicato,taxa,imposto,ccir,car'},
-  {tipo:'gasto',nome:'Arrendamento',palavras:'arrendamento,aluguel de pasto,aluguel,pastoreio'},
-  {tipo:'gasto',nome:'Água',palavras:'agua,poco,bebedouro,cocho de agua,encanamento,cano,caixa d agua'},
-  {tipo:'gasto',nome:'Instalações',palavras:'curral,galpao,cocho,cimento,madeira,tijolo,porteira,mourao,palanque'},
-  {tipo:'gasto',nome:'Máquinas e equipamentos',palavras:'compra de trator,comprei trator,balanca,tronco,carroceria,implemento,maquina,motosserra,rocadeira'},
-  {tipo:'gasto',nome:'Manutenção',palavras:'manutencao,conserto,peca,pneu,cerca,arame,oleo,mecanico,trator,bomba,solda'},
-  {tipo:'gasto',nome:'Internet / Telefone',palavras:'internet,celular,telefone,radio,antena,starlink'},
-  {tipo:'gasto',nome:'Compra de animais',palavras:'bezerro,bezerros,bezerra,garrote,garrotes,novilha,novilhas,novilho,boi,bois,vaca,vacas,touro,gado'},
+  {tipo:'gasto',nome:'Combustível',palavras:'diesel,oleo diesel,s10,s500,s 10,s 500,esse 10,esse 500,diesel s10,diesel s500,gasolina,etanol,alcool,combustivel,arla,arla 32,abastecimento,abasteci,posto,gas glp,glp'},
+  {tipo:'gasto',nome:'Ração',palavras:'racao,milho,milho moido,quirera,farelo,farelo de soja,farelo de algodao,caroco,caroco de algodao,silagem,sorgo,ddg,ddgs,polpa citrica,casca de soja,gluten,feno,pre secado,concentrado,rolao,creep,racao de bezerro,volumoso,capineira,cana'},
+  {tipo:'gasto',nome:'Proteico / Sal',palavras:'proteico,proteinado,proteico energetico,energetico,suplemento,suplementacao,sal,sal mineral,sal branco,sal comum,sal ureado,mineral,nucleo,ureia,fosfato,premix,mineralizado'},
+  {tipo:'gasto',nome:'Energia',palavras:'luz,conta de luz,energia,energia eletrica,eletrica,kwh,energisa,enel,cemig,elektro,copel,celesc,coelba,celpe,energia solar,placa solar'},
+  {tipo:'gasto',nome:'Sanidade',palavras:'vacina,vacinacao,aftosa,brucelose,raiva,clostridiose,carbunculo,leptospirose,ibr,bvd,polivalente,vermifugo,vermifugacao,ivermectina,doramectina,abamectina,moxidectina,albendazol,levamisol,carrapaticida,carrapato,mosquicida,bernicida,berne,mosca,pour on,cipermetrina,fipronil,antibiotico,oxitetraciclina,terramicina,penicilina,pencivet,anti inflamatorio,flunixin,dipirona,modificador organico,ade,vitamina,calcio,soro,seringa,agulha,pistola,curativo,mata bicheira,bicheira,spray prata,unguento,iodo,remedio,medicamento,veterinario,vet,exame,necropsia'},
+  {tipo:'gasto',nome:'Reprodução',palavras:'semen,palheta,palhetas,botijao,nitrogenio,iatf,protocolo,implante,progesterona,benzoato,ecg,gnrh,prostaglandina,cipionato,luva,bainha,inseminacao,inseminador,inseminar,ultrassom,diagnostico de gestacao,toque,hormonio'},
+  {tipo:'gasto',nome:'Pastagem',palavras:'semente,sementes,capim,braquiaria,brachiaria,brizantha,marandu,piata,xaraes,mombaca,tanzania,zuri,massai,decumbens,humidicola,ruziziensis,paiaguas,tifton,adubo,adubacao,npk,map,dap,superfosfato,super simples,super triplo,cloreto,cloreto de potassio,kcl,calcario,gesso,herbicida,2,4-d,2,4d,glifosato,roundup,tordon,picloram,triclopyr,garlon,aminopiralide,jaguar,plenum,formicida,isca formicida,formiga,rocada,rocar,gradagem,gradear,aracao,plantio,reforma de pasto,dessecacao,inoculante,pastagem,pasto'},
+  {tipo:'gasto',nome:'Mão de obra',palavras:'salario,diaria,diarista,peao,funcionario,funcionarios,empregado,vaqueiro,capataz,gerente,tratorista,retireiro,campeiro,cozinheira,empreitada,empreiteiro,pedreiro,decimo terceiro,13o,ferias,fgts,inss,rescisao,hora extra,comissao,mao de obra,pagamento do'},
+  {tipo:'gasto',nome:'Assistência técnica',palavras:'agronomo,zootecnista,consultoria,consultor,tecnico,assistencia tecnica,analise de solo,analise,laboratorio,projeto'},
+  {tipo:'gasto',nome:'Frete / Transporte',palavras:'frete,caminhao,carreta,transporte,boiadeiro,gaiola,carregamento,embarque,pedagio,balsa,mudanca'},
+  {tipo:'gasto',nome:'Impostos e taxas',palavras:'itr,gta,funrural,iagro,sindicato,taxa,taxas,imposto,impostos,ccir,car,ipva,licenciamento,multa,icms,senar,contribuicao,imposto de renda,ir,darf,nota fiscal,emissao de nota'},
+  {tipo:'gasto',nome:'Administrativo / Banco',palavras:'contador,contabilidade,escritorio,banco,tarifa,tarifa bancaria,juros,financiamento,parcela,emprestimo,cartorio,advogado,seguro,consorcio,cartao,anuidade,papelaria'},
+  {tipo:'gasto',nome:'Arrendamento',palavras:'arrendamento,aluguel de pasto,aluguel,pastoreio,parceria'},
+  {tipo:'gasto',nome:'Água',palavras:'agua,poco,poco artesiano,bebedouro,cocho de agua,encanamento,cano,canos,mangueira,caixa d agua,caixa dagua,bomba d agua,bomba dagua,boia,represa,acude,tubo,tubos,registro'},
+  {tipo:'gasto',nome:'Instalações',palavras:'curral,galpao,barracao,cocho,cochos,cimento,concreto,madeira,tabua,tijolo,bloco,telha,telhas,areia,brita,ferro,vergalhao,prego,pregos,parafuso,tela,porteira,mourao,mouroes,palanque,construcao,reforma,embarcador,seringa de curral,brete'},
+  {tipo:'gasto',nome:'Manejo e identificação',palavras:'brinco,brincos,aplicador de brinco,bastao marcador,marcador,ferro de marcar,marcacao,tatuador,corda,cabresto,laco,chocalho,sela,arreio,ferradura,ferrageamento,bota,botina,uniforme,epi'},
+  {tipo:'gasto',nome:'Máquinas e equipamentos',palavras:'compra de trator,comprei trator,trator novo,balanca,tronco,carroceria,implemento,maquina,motosserra,rocadeira,grade,arado,plantadeira,semeadeira,pulverizador,distribuidor,vagao forrageiro,misturador,ensiladeira,colhedora,quadriciclo,moto,gerador,compressor,lavadora,soldadora,furadeira,ferramenta,ferramentas,massey,valtra,john deere,new holland,jacto,stara'},
+  {tipo:'gasto',nome:'Manutenção',palavras:'manutencao,conserto,consertar,arrumar,peca,pecas,pneu,pneus,camara de ar,cerca,arame,arame liso,arame farpado,grampo,esticador,isolador,cerca eletrica,eletrificador,oleo,oleo de motor,oleo hidraulico,graxa,filtro,filtros,mecanico,oficina,trator,bomba,solda,rolamento,correia,bateria,retifica,borracharia,borracheiro,lamina,corrente,revisao,caminhonete,camionete,carro,hilux,ranger,amarok,toro,strada'},
+  {tipo:'gasto',nome:'Internet / Telefone',palavras:'internet,celular,telefone,radio,antena,starlink,recarga,credito de celular,plano'},
+  {tipo:'gasto',nome:'Mercado / Casa',palavras:'mercado,supermercado,compras,rancho,alimento,alimentacao,comida,carne,gas de cozinha,botijao de gas,limpeza,farmacia'},
+  {tipo:'gasto',nome:'Compra de animais',peso:0.4,palavras:'bezerro,bezerros,bezerra,bezerras,garrote,garrotes,novilha,novilhas,novilho,novilhos,boi,bois,vaca,vacas,touro,touros,gado,matriz,matrizes,reprodutor,cavalo,egua,burro,muar,leilao,lote de gado,cabecas,cabeca'},
   {tipo:'gasto',nome:'Outros gastos',palavras:''},
-  {tipo:'receita',nome:'Venda de animais',palavras:'boi,bois,vaca,vacas,bezerro,bezerros,bezerra,garrote,garrotes,novilha,novilhas,novilho,touro,gado,arroba,arrobas,cabeca,cabecas'},
-  {tipo:'receita',nome:'Venda de leite',palavras:'leite,laticinio'},
-  {tipo:'receita',nome:'Arrendamento recebido',palavras:'arrendamento,aluguel,pasto,pastoreio'},
+  {tipo:'receita',nome:'Venda de animais',palavras:'boi,bois,vaca,vacas,bezerro,bezerros,bezerra,bezerras,garrote,garrotes,novilha,novilhas,novilho,novilhos,touro,gado,arroba,arrobas,cabeca,cabecas,frigorifico,abate,leilao,descarte,matriz,matrizes,cavalo,egua'},
+  {tipo:'receita',nome:'Venda de leite',palavras:'leite,laticinio,litros de leite'},
+  {tipo:'receita',nome:'Arrendamento recebido',palavras:'arrendamento,aluguel,pasto,pastoreio,parceria'},
+  {tipo:'receita',nome:'Venda de grãos / produtos',palavras:'soja,milho,sorgo,feno,silagem,esterco,adubo organico,madeira,lenha,eucalipto'},
   {tipo:'receita',nome:'Outras receitas',palavras:''}
 ];
 const PALAVRAS_RECEITA=['vendi','vendemos','venda','vendido','vendida','vendidos','recebi','recebemos','recebido','recebimento','entrada','entrou'];
-const UNIDADES={saco:'sacos',sacos:'sacos',sc:'sacos',kg:'kg',quilo:'kg',quilos:'kg',kilos:'kg',litro:'L',litros:'L',l:'L',lt:'L',lts:'L',kwh:'kWh',dose:'doses',doses:'doses',fardo:'fardos',fardos:'fardos',ton:'t',tonelada:'t',toneladas:'t',unidade:'un',unidades:'un',un:'un',cabeca:'cab',cabecas:'cab',rolo:'rolos',rolos:'rolos',frasco:'frascos',frascos:'frascos',dia:'dias',dias:'dias',arroba:'@',arrobas:'@',palheta:'palhetas',palhetas:'palhetas',bezerro:'cab',bezerros:'cab',bezerra:'cab',garrote:'cab',garrotes:'cab',novilha:'cab',novilhas:'cab',boi:'cab',bois:'cab',vaca:'cab',vacas:'cab',touro:'cab'};
+const UNIDADES={ml:'mL',mililitros:'mL',saco:'sacos',sacos:'sacos',sc:'sacos',kg:'kg',quilo:'kg',quilos:'kg',kilos:'kg',litro:'L',litros:'L',l:'L',lt:'L',lts:'L',kwh:'kWh',dose:'doses',doses:'doses',fardo:'fardos',fardos:'fardos',ton:'t',tonelada:'t',toneladas:'t',unidade:'un',unidades:'un',un:'un',cabeca:'cab',cabecas:'cab',rolo:'rolos',rolos:'rolos',frasco:'frascos',frascos:'frascos',dia:'dias',dias:'dias',arroba:'@',arrobas:'@',palheta:'palhetas',palhetas:'palhetas',bezerro:'cab',bezerros:'cab',bezerra:'cab',garrote:'cab',garrotes:'cab',novilha:'cab',novilhas:'cab',boi:'cab',bois:'cab',vaca:'cab',vacas:'cab',touro:'cab'};
 
+function fmtN(v){return Number(v).toLocaleString('pt-BR',{maximumFractionDigits:2});}
 function normFrase(seg){return ' '+semAcento(seg.toLowerCase()).replace(/@/g,' arroba ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ')+' ';}
 function acharCategoria(seg,cats,tipo){
-  const s=normFrase(seg);
+  // escolhe a categoria com mais palavras encontradas (palavras mais longas valem mais)
+  const s=normFrase(seg); let melhor=null, nota=0;
   for(const c of cats){
     if((c.tipo||'gasto')!==tipo) continue;
     const ps=c.palavras.split(',').map(p=>' '+semAcento(p.trim().toLowerCase()).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ')+' ').filter(p=>p.trim());
-    if(ps.some(p=>s.includes(p))) return c.nome;
+    let pts=0; ps.forEach(p=>{if(s.includes(p)) pts+=p.trim().length;});
+    const peso=c.peso!=null?c.peso:(CATEGORIAS_PADRAO.find(x=>x.tipo===c.tipo&&x.nome===c.nome)||{}).peso;
+    pts*= (peso!=null?peso:1);
+    if(pts>nota){nota=pts;melhor=c.nome;}
   }
-  return null;
+  return melhor;
+}
+/* códigos com número que NÃO são valor: S10, NPK 20-05-20, 2,4-D, 15W40, pneu 18.4-34, 45%, MF 275... */
+const CODIGOS=[
+  /\b(?:map|npk|dap|nk|np|ssp|tsp)\s*\d{1,2}(?:\s*[-–]\s*\d{1,2}){1,2}\b/gi,
+  /\b\d{1,2}[-–]\d{1,2}[-–]\d{1,2}\b/g,
+  /\b2\s*[, ]\s*4\s*-?\s*d\b/gi,
+  /\b(?:npk|formula|fórmula|formulado|adubo)\s+\d{1,2}(?:[\s.-]+\d{1,2}){2}\b/gi,
+  /\b\d{1,2}\s*w\s*-?\s*\d{2}\b/gi,
+  /\b(?:diesel|oleo|óleo)\s+(?:esse|ss|és)\s*-?\s*(?:10|500)\b/gi,
+  /\b[sS]\s*-?\s*(?:10|500)\b/g,
+  /\barla\s*-?\s*32\b/gi,
+  /\b\d+(?:[.,]\d+)?\s*%/g,
+  /\b\d+(?:[.,]\d+)?\s*[x×]\s*\d+(?:[.,]\d+)?\b/gi,
+  /\b\d{1,2}(?:[.,]\d)?[-–]\d{2}\b/g,
+  /\b\d+(?:[.,]\d+)?\s*(?:mm|cm|pol|polegadas?)\b/gi,
+  /\baro\s*\d+\b/gi, /\b\d+\s*vias\b/gi, /\b\d+\s*(?:cv|hp)\b/gi,
+  /\b13\s*[º°ª]|\b13o\b/gi,
+  /\b(?:massey|mf|ferguson|deere|jd|valtra|bh|bm|holland|nh|case|jacto|stara|agrale|yanmar|tobata|mahindra|landini|ford|baldan|tatu|kuhn|lavrale)\s*-?\s*\d+[a-z]?\b/gi
+];
+function letrasIdx(n){let s='';n++;while(n>0){n--;s=String.fromCharCode(97+n%26)+s;n=Math.floor(n/26);}return s;}
+function protegerCodigos(texto){
+  const lista=[];
+  CODIGOS.forEach(re=>{texto=texto.replace(re,m=>{lista.push(m);return ' xqcod'+letrasIdx(lista.length-1)+' ';});});
+  return {texto,lista};
+}
+function restaurarCodigos(s,lista){return s.replace(/\s*xqcod([a-z]+)\s*/g,(_,l)=>{let n=0;for(const ch of l)n=n*26+(ch.charCodeAt(0)-96);return ' '+lista[n-1]+' ';}).replace(/\s{2,}/g,' ').trim();}
+/* data escrita na linha (copiada do Excel ou do papel): 28/11, 28/11/2026, 28-11-2026 */
+function tirarData(linha){
+  let data=null;
+  const l=linha.replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b|\b(\d{1,2})-(\d{1,2})-(\d{4})\b/,(m,d1,m1,a1,d2,m2,a2)=>{
+    const d=+(d1||d2), me=+(m1||m2); let a=a1||a2; a=a?(+a<100?2000+ +a:+a):new Date().getFullYear();
+    if(d<1||d>31||me<1||me>12) return m;
+    data=`${a}-${String(me).padStart(2,'0')}-${String(d).padStart(2,'0')}`; return ' ';
+  });
+  return {linha:l,data};
 }
 function catPadrao(cats,tipo){const l=cats.filter(c=>(c.tipo||'gasto')===tipo);return (l[l.length-1]||{}).nome||(tipo==='receita'?'Outras receitas':'Outros gastos');}
 function lerCustos(texto,cats,tipoPadrao){
+  const linhas=String(texto).replace(/\t/g,'  ').split('\n'); const todos=[];
+  linhas.forEach(l=>{const t=tirarData(l); lerCustosLinha(t.linha,cats,tipoPadrao).forEach(o=>{if(t.data)o.data=t.data;todos.push(o);});});
+  return todos;
+}
+function lerCustosLinha(texto,cats,tipoPadrao){
   tipoPadrao=tipoPadrao||'gasto';
+  texto=texto.replace(/\bcada\s+(um|uma)\b/gi,'cada');
   texto=numerosPorExtenso(texto,{juntarMilhar:true});
-  const base=texto.split(/\n|;|,(?=\s)/).map(s=>s.trim()).filter(Boolean);
+  const prot=protegerCodigos(texto); texto=prot.texto;
+  const base=texto.split(/\n|;|,(?=\s)|\s*\+\s*|\s+mais\s+/i).map(s=>s.trim()).filter(Boolean);
   const segs=[];
   const soValor=s=>!semAcento(s.toLowerCase()).replace(/r\$|\d+(?:[.,]\d+)*|\b(reais|real|rs|de|conto|contos|mil)\b/g,'').trim();
+  const PREP=new Set(['com','de','em','no','na','nos','nas','pra','pro','para','do','da','dos','das']);
+  const DINHEIRO=new Set(['reais','real','conto','contos']);
+  // separa "4000 com luz 8000 com diesel" e "luz 4000 diesel 8000" em itens
+  function cortar(seg){
+    const re=/r\$|[a-zà-ÿ]+\d+[a-z0-9]*|\d+(?:[.,]\d+)*|[a-zà-ÿ]+/gi; const tk=[]; let m;
+    while((m=re.exec(seg))) tk.push({t:semAcento(m[0].toLowerCase()),i:m.index,f:m.index+m[0].length});
+    const ehNum=k=>tk[k]&&/^\d/.test(tk[k].t);
+    const ehQtd=k=>{const p=tk[k+1]&&tk[k+1].t, p2=p==='de'?(tk[k+2]&&tk[k+2].t):p; return !!(p2&&UNIDADES[p2]);};
+    const inicios=[], valores=[];
+    tk.forEach((x,k)=>{
+      if(!ehNum(k)||ehQtd(k)) return;
+      valores.push(k);
+      const ant=tk[k-1]&&tk[k-1].t, prox=tk[k+1]&&tk[k+1].t;
+      if(prox&&PREP.has(prox)) inicios.push(ant==='r$'?k-1:k);
+    });
+    let cortes=[];
+    if(inicios.length>=2) cortes=inicios.slice(1).map(k=>tk[k].i);
+    else if(valores.length>=2 && inicios.length===0){
+      cortes=valores.slice(0,-1).map(k=>{let f=tk[k].f; if(tk[k+1]&&DINHEIRO.has(tk[k+1].t)) f=tk[k+1].f; return f;});
+    }
+    if(!cortes.length) return [seg];
+    const out=[]; let ini=0; cortes.forEach(c=>{out.push(seg.slice(ini,c));ini=c;}); out.push(seg.slice(ini));
+    return out.map(s=>s.trim()).filter(Boolean);
+  }
   base.forEach(b=>{
     const pedacos=b.split(/\s+e\s+/i); const junta=[];
     pedacos.forEach(pc=>{
@@ -393,16 +491,24 @@ function lerCustos(texto,cats,tipoPadrao){
       const anterior=junta[junta.length-1];
       if(!/\d/.test(anterior)||soValor(pc)) junta[junta.length-1]=anterior+' e '+pc; else junta.push(pc);
     });
-    segs.push(...junta.map(s=>s.trim()).filter(Boolean));
+    junta.forEach(s=>segs.push(...cortar(s.trim())));
   });
+  // "10 doses, cada por 25" → junta o preço por unidade ao item anterior
+  for(let k=segs.length-1;k>0;k--){ if(/^(cada|a\s+\d|por\s+\d|sendo)/i.test(semAcento(segs[k].toLowerCase()))){segs[k-1]+=' '+segs[k];segs.splice(k,1);} }
   const out=[];
   for(const seg of segs){
     const s=semAcento(seg.toLowerCase()).replace(/r\$\s*/g,' rs ').replace(/@/g,' arroba ');
-    const toks=s.match(/\d+(?:[.,]\d+)*|[a-z]+/g)||[];
-    let valor=null,qtd=null,unid='',nums=[];
+    const toks=s.match(/[a-z]+\d+[a-z0-9]*|\d+(?:[.,]\d+)*|[a-z]+/g)||[];
+    let valor=null,qtd=null,unid='',nums=[],preco=null;
     for(let i=0;i<toks.length;i++){
       if(/^\d/.test(toks[i])){
         const n=paraNumero(toks[i]); const ant=toks[i-1], prox=toks[i+1];
+        const ant2=toks[i-2], prox2=toks[i+2];
+        // preço por unidade: "cada (por) 25", "25 cada", "25 a dose", "6 o litro", "25 por dose"
+        if(ant==='cada'||((ant==='por'||ant==='a'||ant==='rs')&&ant2==='cada')||(ant==='rs'&&(toks[i-2]==='por'||toks[i-2]==='a')&&toks[i-3]==='cada')||prox==='cada'||((prox==='reais'||prox==='real')&&prox2==='cada')||
+           ((prox==='o'||prox==='a'||prox==='por'||prox==='cada'||prox==='reais'&&(prox2==='o'||prox2==='a'||prox2==='por'||prox2==='cada'))&&(UNIDADES[prox2]||UNIDADES[toks[i+3]]))){
+          preco=n; if(prox==='reais') i++; continue;
+        }
         if(ant==='rs'||prox==='reais'||prox==='real'||prox==='conto'||prox==='contos'||prox==='mil'&&(toks[i+2]==='reais')){valor=prox==='mil'?n*1000:n;continue;}
         if(prox==='mil'){nums.push(n*1000);i++;continue;}
         const p2=(prox==='de'?toks[i+2]:prox);
@@ -411,11 +517,19 @@ function lerCustos(texto,cats,tipoPadrao){
       }
     }
     if(valor===null && nums.length) valor=nums[nums.length-1];
+    let calc='';
+    if(preco!==null){
+      if(valor===null && qtd!==null){valor=Math.round(qtd*preco*100)/100; calc=`${fmtN(qtd)} × R$ ${fmtN(preco)} = R$ ${fmtN(valor)}`;}
+      else if(valor===null){valor=preco; calc='preço por unidade — confira a quantidade';}
+    }
     const tipo=toks.some(t=>PALAVRAS_RECEITA.includes(t))?'receita':tipoPadrao;
-    const notas=[]; let cat=acharCategoria(seg,cats,tipo);
+    const desc=restaurarCodigos(seg,prot.lista).replace(/^(e|mais|\+)\s+/i,'');
+    const notas=[]; let cat=acharCategoria(desc,cats,tipo);
     if(!cat){cat=catPadrao(cats,tipo);notas.push('categoria não reconhecida');}
+    if(valor===null && /\b(data|valor|categoria|descricao|tipo|quantidade|total|historico)\b/.test(normFrase(desc))) continue; // cabeçalho de planilha
     if(valor===null) notas.push('valor não encontrado');
-    out.push({tipo,categoria:cat,descricao:seg,quantidade:qtd,unidade:unid,valor,nota:notas.join('; ')});
+    if(calc) notas.push(calc);
+    out.push({tipo,categoria:cat,descricao:desc,quantidade:qtd,unidade:unid,valor,nota:notas.join('; ')});
   }
   return out;
 }
@@ -431,8 +545,8 @@ function carregar(){
 }
 function migrar(){
   const V1='Combustível,Ração,Proteico / Sal,Energia,Sanidade,Mão de obra,Manutenção,Compra de animais,Outros';
-  if(dados.catVersao!==2 && dados.categorias.map(c=>c.nome).join(',')===V1){dados.categorias=CATEGORIAS_PADRAO.map(c=>({...c}));dados.catVersao=2;}
-  if(dados.catVersao!==2){ // atualização: mantém as categorias do usuário e acrescenta as novas
+  if(!(dados.catVersao>=2) && dados.categorias.map(c=>c.nome).join(',')===V1){dados.categorias=CATEGORIAS_PADRAO.map(c=>({...c}));dados.catVersao=2;}
+  if(!(dados.catVersao>=2)){ // atualização: mantém as categorias do usuário e acrescenta as novas
     const nomes=new Set(dados.categorias.map(c=>c.tipo+'|'+c.nome));
     dados.categorias.forEach(c=>{if(!c.tipo)c.tipo='gasto'; if(c.nome==='Outros')c.nome='Outros gastos';});
     const fim=[];
@@ -441,6 +555,19 @@ function migrar(){
     const g=[...resto.filter(c=>c.tipo==='gasto'),...fim.filter(c=>c.tipo==='gasto'&&c.nome!=='Outros gastos'),...(outrosG.length?outrosG:fim.filter(c=>c.nome==='Outros gastos'))];
     const r=[...resto.filter(c=>c.tipo==='receita'),...fim.filter(c=>c.tipo==='receita')];
     dados.categorias=[...g,...r]; dados.catVersao=2;
+  }
+  if(dados.catVersao<4){ // categorias novas entram antes de "Outros"
+    CATEGORIAS_PADRAO.forEach(d=>{
+      if(dados.categorias.some(c=>c.tipo===d.tipo&&c.nome===d.nome)) return;
+      const idx=dados.categorias.map(c=>c.tipo).lastIndexOf(d.tipo);
+      const pos=idx<0?dados.categorias.length:(/^Outr/.test(dados.categorias[idx].nome)?idx:idx+1);
+      dados.categorias.splice(pos,0,{...d});
+    });
+  }
+  if(dados.catVersao<4){ // acrescenta palavras novas às categorias padrão (mantém as do usuário)
+    dados.categorias.forEach(c=>{const d=CATEGORIAS_PADRAO.find(x=>x.tipo===c.tipo&&x.nome===c.nome); if(!d)return;
+      const tem=new Set(c.palavras.split(',').map(s=>s.trim()).filter(Boolean)); d.palavras.split(',').forEach(p=>{if(p&&!tem.has(p))tem.add(p);}); c.palavras=[...tem].join(',');});
+    dados.catVersao=4;
   }
   dados.custos.forEach(c=>{if(!c.tipo)c.tipo='gasto'; if(c.categoria==='Outros')c.categoria='Outros gastos';});
 }
@@ -486,7 +613,7 @@ function ligarMic(btnId,campoId){
 function linhaPeso(o){
   const tr=document.createElement('tr'); if(o.nota) tr.className='alerta';
   tr.innerHTML=`<td><input class="pa" value="${esc(o.animal)}" style="max-width:90px"></td>
-    <td><input class="pp" inputmode="decimal" value="${o.peso!=null?String(o.peso).replace('.',','):''}" style="max-width:110px">${o.nota?`<div class="nota">⚠️ ${esc(o.nota)}</div>`:''}</td>
+    <td><input class="pp" inputmode="decimal" value="${o.peso!=null?String(o.peso).replace('.',','):''}" style="max-width:110px">${o.data?`<input type="date" class="pd" value="${o.data}" style="max-width:150px;margin-top:4px;font-size:13px">`:''}${o.nota?`<div class="nota">⚠️ ${esc(o.nota)}</div>`:''}</td>
     <td><button class="perigo mini">✕</button></td>`;
   tr.querySelector('button').onclick=()=>tr.remove();
   return tr;
@@ -505,7 +632,7 @@ document.getElementById('btnSalvarPeso').onclick=()=>{
   let n=0;
   document.querySelectorAll('#previewPeso tr').forEach(tr=>{
     const a=tr.querySelector('.pa').value.trim(), p=paraNumero(tr.querySelector('.pp').value);
-    if(a&&!isNaN(p)){dados.pesagens.push({id:novoId(),data,animal:a,peso:p,lote});n++;}
+    const dt=tr.querySelector('.pd'); if(a&&!isNaN(p)){dados.pesagens.push({id:novoId(),data:(dt&&dt.value)||data,animal:a,peso:p,lote});n++;}
   });
   if(!n){toast('Nada para salvar');return;}
   gravar(); toast(`✅ ${n} pesagem(ns) salva(s)`); sincronizar();
@@ -524,7 +651,7 @@ function linhaCusto(o){
   const t=o.tipo||'gasto';
   tr.innerHTML=`<td><select class="ct" style="flex:0 0 42%"><option value="gasto" ${t==='gasto'?'selected':''}>💸 Gasto</option><option value="receita" ${t==='receita'?'selected':''}>💵 Receita</option></select>
     <select class="cc">${opcoesCat(t,o.categoria)}</select></td>
-    <td><span class="rot">Descrição</span><input class="cd" value="${esc(o.descricao)}">${o.nota?`<div class="nota">⚠️ ${esc(o.nota)}</div>`:''}</td>
+    <td><span class="rot">Descrição</span><input class="cd" value="${esc(o.descricao)}">${o.data?`<span class="rot" style="margin-top:6px">Data</span><input type="date" class="cdt" value="${o.data}">`:''}${o.nota?`<div class="nota">⚠️ ${esc(o.nota)}</div>`:''}</td>
     <td><span class="rot">Quantidade ${esc(o.unidade?'('+o.unidade+')':'')}</span><input class="cq" inputmode="decimal" value="${o.quantidade!=null?String(o.quantidade).replace('.',','):''}"></td>
     <td><span class="rot">Valor (R$)</span><input class="cv" inputmode="decimal" value="${o.valor!=null?String(o.valor).replace('.',','):''}"></td>
     <td style="align-self:end"><button class="perigo mini" style="padding:11px 12px">✕</button></td>`;
@@ -547,7 +674,7 @@ document.getElementById('btnSalvarCusto').onclick=()=>{
   document.querySelectorAll('#previewCusto tr').forEach(tr=>{
     const v=paraNumero(tr.querySelector('.cv').value); const q=paraNumero(tr.querySelector('.cq').value);
     if(isNaN(v)){faltou++;return;}
-    dados.custos.push({id:novoId(),data,tipo:tr.querySelector('.ct').value,categoria:tr.querySelector('.cc').value,descricao:tr.querySelector('.cd').value.trim(),quantidade:isNaN(q)?null:q,unidade:tr.dataset.unid,valor:v});n++;
+    const dt=tr.querySelector('.cdt'); dados.custos.push({id:novoId(),data:(dt&&dt.value)||data,tipo:tr.querySelector('.ct').value,categoria:tr.querySelector('.cc').value,descricao:tr.querySelector('.cd').value.trim(),quantidade:isNaN(q)?null:q,unidade:tr.dataset.unid,valor:v});n++;
   });
   if(!n){toast('Preencha o valor');return;}
   gravar(); sincronizar(); toast(`✅ ${n} lançamento(s) salvo(s)`+(faltou?` — ${faltou} sem valor ficou(aram) de fora`:''));
@@ -713,6 +840,65 @@ carregar();
 document.getElementById('mesResumo').value=mesAtual();
 document.getElementById('filtroMesCusto').value=mesAtual();
 ligarMic('btnMicPeso','txtPeso'); ligarMic('btnMicCusto','txtCusto');
+/* ================== IMPORTAR PLANILHA / FOTO (sem IA, roda no próprio celular) ================== */
+function carregarScript(src){return new Promise((ok,erro)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>erro(new Error('não carregou '+src));document.head.appendChild(s);});}
+function statusImp(alvo,msg){const el=document.querySelector(`.statusImport[data-alvo="${alvo}"]`);el.hidden=!msg;el.textContent=msg||'';}
+function colocarTexto(alvo,texto){
+  const campo=document.getElementById(alvo==='Peso'?'txtPeso':'txtCusto');
+  campo.value=(campo.value.trim()?campo.value.trim()+'\n':'')+texto.trim();
+  document.getElementById(alvo==='Peso'?'btnLerPeso':'btnLerCusto').click();
+}
+async function lerPlanilha(arq){
+  if(/\.txt$/i.test(arq.name)) return await arq.text();
+  await carregarScript('libs/xlsx.full.min.js');
+  const wb=XLSX.read(await arq.arrayBuffer(),{type:'array',cellNF:true});
+  const linhas=[]; const p2=n=>String(n).padStart(2,'0');
+  wb.SheetNames.forEach(nome=>{
+    const ws=wb.Sheets[nome]; if(!ws['!ref']) return;
+    const r=XLSX.utils.decode_range(ws['!ref']);
+    for(let R=r.s.r;R<=r.e.r;R++){
+      const cel=[];
+      for(let C=r.s.c;C<=r.e.c;C++){
+        const c=ws[XLSX.utils.encode_cell({r:R,c:C})]; if(!c||c.v===''||c.v==null) continue;
+        let t;
+        if(c.t==='n'&&c.z&&XLSX.SSF.is_date(c.z)){const v=Math.abs(c.v-Math.round(c.v))<0.001?Math.round(c.v):c.v; const d=XLSX.SSF.parse_date_code(v); t=`${p2(d.d)}/${p2(d.m)}/${d.y}`;}
+        else if(c.t==='d'){const d=new Date(c.v); t=`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()}`;}
+        else if(c.t==='n') t=String(c.v).replace('.',',');
+        else t=String(c.w!=null?c.w:c.v);
+        cel.push(t.trim());
+      }
+      const t=cel.filter(Boolean).join('  '); if(t) linhas.push(t);
+    }
+  });
+  return linhas.join('\n');
+}
+let ocrWorker=null;
+async function lerFoto(arq,alvo){
+  await carregarScript('ocr/tesseract.min.js');
+  if(!ocrWorker){
+    statusImp(alvo,'📷 Preparando o leitor de fotos (só na primeira vez, precisa de internet)...');
+    ocrWorker=await Tesseract.createWorker('por',1,{workerPath:'ocr/worker.min.js',corePath:'ocr/',langPath:'ocr/',gzip:true,
+      logger:m=>{if(m.status==='recognizing text') statusImp(alvo,`📷 Lendo a foto... ${Math.round(m.progress*100)}%`);}});
+  }
+  // melhora a foto: tons de cinza e mais contraste
+  const img=await createImageBitmap(arq); const esc=Math.min(1,2000/Math.max(img.width,img.height));
+  const cv=document.createElement('canvas'); cv.width=img.width*esc; cv.height=img.height*esc;
+  const cx=cv.getContext('2d'); cx.filter='grayscale(1) contrast(1.4)'; cx.drawImage(img,0,0,cv.width,cv.height);
+  const r=await ocrWorker.recognize(cv);
+  return r.data.text;
+}
+document.querySelectorAll('.inArq,.inFoto').forEach(inp=>inp.onchange=async e=>{
+  const arq=e.target.files[0], alvo=e.target.dataset.alvo; if(!arq) return;
+  try{
+    statusImp(alvo,e.target.classList.contains('inFoto')?'📷 Lendo a foto...':'📄 Lendo a planilha...');
+    const texto=e.target.classList.contains('inFoto')?await lerFoto(arq,alvo):await lerPlanilha(arq);
+    if(!texto.trim()){statusImp(alvo,'⚠️ Não encontrei texto. Tente uma foto mais nítida ou de mais perto.');return;}
+    colocarTexto(alvo,texto);
+    statusImp(alvo,'✅ Texto colocado no campo acima. Confira e corrija antes de salvar.');
+  }catch(err){statusImp(alvo,'⚠️ Não consegui ler: '+(err.message||err)+(navigator.onLine?'':' (sem internet: na primeira vez o leitor precisa baixar)'));}
+  e.target.value='';
+});
+
 /* ================== PLANILHA DO GOOGLE ================== */
 function marcarApagado(id){if(dados.config&&dados.config.url){(dados.apagados=dados.apagados||[]).push(id);}}
 function pendentes(){return {p:dados.pesagens.filter(x=>!x.sinc),c:dados.custos.filter(x=>!x.sinc),a:dados.apagados||[]};}
