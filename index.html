@@ -186,6 +186,19 @@
     <p class="dica">O "Compartilhar" abre a tela do celular para mandar o arquivo pelo WhatsApp, e-mail, Drive ou salvar no app Arquivos/iCloud.</p>
   </div>
   <div class="card">
+    <h2>📗 Planilha do Google</h2>
+    <p class="dica" id="statusSinc">Não configurada. Os dados ficam só no celular.</p>
+    <label for="cfgUrl">Link do script (termina em /exec)</label>
+    <input id="cfgUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+    <label for="cfgSenha">Senha (a mesma do script)</label>
+    <input id="cfgSenha" type="password" autocomplete="off">
+    <div class="botoes">
+      <button class="sec" id="btnSalvarCfg">Salvar</button>
+      <button id="btnSincAgora">Enviar agora</button>
+    </div>
+    <p class="dica">Com internet, tudo que você salvar vai sozinho para a planilha. Sem internet, fica na fila e vai quando o sinal voltar.</p>
+  </div>
+  <div class="card">
     <h2>Restaurar backup</h2>
     <p class="dica">Use num celular novo ou se os dados sumirem. Os registros do arquivo são juntados aos atuais (sem duplicar).</p>
     <input type="file" id="arquivoRestaurar" accept=".json,application/json" style="margin-top:8px">
@@ -424,7 +437,7 @@ document.getElementById('btnSalvarPeso').onclick=()=>{
     if(a&&!isNaN(p)){dados.pesagens.push({id:novoId(),data,animal:a,peso:p,lote});n++;}
   });
   if(!n){toast('Nada para salvar');return;}
-  gravar(); toast(`✅ ${n} pesagem(ns) salva(s)`);
+  gravar(); toast(`✅ ${n} pesagem(ns) salva(s)`); sincronizar();
   document.getElementById('txtPeso').value=''; document.getElementById('previewPeso').innerHTML='';
   document.getElementById('previewPesoCard').hidden=true;
 };
@@ -466,7 +479,7 @@ document.getElementById('btnSalvarCusto').onclick=()=>{
     dados.custos.push({id:novoId(),data,tipo:tr.querySelector('.ct').value,categoria:tr.querySelector('.cc').value,descricao:tr.querySelector('.cd').value.trim(),quantidade:isNaN(q)?null:q,unidade:tr.dataset.unid,valor:v});n++;
   });
   if(!n){toast('Preencha o valor');return;}
-  gravar(); toast(`✅ ${n} lançamento(s) salvo(s)`+(faltou?` — ${faltou} sem valor ficou(aram) de fora`:''));
+  gravar(); sincronizar(); toast(`✅ ${n} lançamento(s) salvo(s)`+(faltou?` — ${faltou} sem valor ficou(aram) de fora`:''));
   document.getElementById('txtCusto').value=''; document.getElementById('previewCusto').innerHTML='';
   document.getElementById('previewCustoCard').hidden=true;
 };
@@ -513,8 +526,8 @@ document.getElementById('filtroAnimal').oninput=renderHistorico;
 document.getElementById('filtroMesCusto').oninput=renderHistorico;
 document.getElementById('aba-historico').addEventListener('click',e=>{
   const p=e.target.dataset.delPeso, c=e.target.dataset.delCusto;
-  if(p&&confirm('Apagar esta pesagem?')){dados.pesagens=dados.pesagens.filter(x=>x.id!==p);gravar();renderHistorico();}
-  if(c&&confirm('Apagar este lançamento?')){dados.custos=dados.custos.filter(x=>x.id!==c);gravar();renderHistorico();}
+  if(p&&confirm('Apagar esta pesagem?')){dados.pesagens=dados.pesagens.filter(x=>x.id!==p);marcarApagado(p);gravar();renderHistorico();sincronizar();}
+  if(c&&confirm('Apagar este lançamento?')){dados.custos=dados.custos.filter(x=>x.id!==c);marcarApagado(c);gravar();renderHistorico();sincronizar();}
 });
 
 /* ================== RESUMO ================== */
@@ -565,7 +578,7 @@ function csvPesagens(){return csv([['Data','Animal','Peso (kg)','Lote'],...dados
 function csvCustos(){return csv([['Data','Tipo','Categoria','Descrição','Quantidade','Unidade','Valor (R$)'],...dados.custos.slice().sort((a,b)=>a.data.localeCompare(b.data)).map(c=>[dataBR(c.data),c.tipo==='receita'?'Receita':'Gasto',c.categoria,c.descricao,nBR(c.quantidade),c.unidade,nBR(c.valor)])]);}
 function renderBackup(){
   document.getElementById('infoBackup').textContent=`${dados.pesagens.length} pesagens e ${dados.custos.length} lançamentos de caixa guardados neste celular.`+(dados.ultimoBackup?` Último backup: ${dataBR(dados.ultimoBackup)}.`:' Nenhum backup feito ainda.');
-  renderCategorias();
+  renderCategorias(); renderSinc();
 }
 function marcarBackup(){dados.ultimoBackup=hoje();gravar();renderBackup();}
 document.getElementById('btnBaixarJson').onclick=()=>{baixar(nomeArq('json'),jsonBackup(),'application/json');marcarBackup();};
@@ -626,6 +639,46 @@ carregar();
 document.getElementById('mesResumo').value=mesAtual();
 document.getElementById('filtroMesCusto').value=mesAtual();
 ligarMic('btnMicPeso','txtPeso'); ligarMic('btnMicCusto','txtCusto');
+/* ================== PLANILHA DO GOOGLE ================== */
+function marcarApagado(id){if(dados.config&&dados.config.url){(dados.apagados=dados.apagados||[]).push(id);}}
+function pendentes(){return {p:dados.pesagens.filter(x=>!x.sinc),c:dados.custos.filter(x=>!x.sinc),a:dados.apagados||[]};}
+let sincronizando=false;
+function renderSinc(msg){
+  const el=document.getElementById('statusSinc'); if(!el) return;
+  const cfg=dados.config||{};
+  document.getElementById('cfgUrl').value=cfg.url||''; document.getElementById('cfgSenha').value=cfg.senha||'';
+  if(!cfg.url){el.textContent='Não configurada. Os dados ficam só no celular.';return;}
+  const pe=pendentes(), n=pe.p.length+pe.c.length+pe.a.length;
+  el.textContent=(msg?msg+' · ':'')+(n?`${n} lançamento(s) aguardando envio.`:'✅ Tudo enviado para a planilha.')+(dados.ultimaSinc?` Último envio: ${new Date(dados.ultimaSinc).toLocaleString('pt-BR')}.`:'');
+}
+async function sincronizar(manual){
+  const cfg=dados.config||{}; if(!cfg.url||sincronizando) return;
+  if(!navigator.onLine){if(manual) toast('Sem internet — envio fica na fila');return;}
+  const pe=pendentes(); if(!pe.p.length&&!pe.c.length&&!pe.a.length){if(manual)toast('Nada pendente');renderSinc();return;}
+  sincronizando=true;
+  try{
+    const r=await fetch(cfg.url,{method:'POST',body:JSON.stringify({senha:cfg.senha,pesagens:pe.p,custos:pe.c,apagados:pe.a})});
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.erro||'erro');
+    const gp=new Set(j.gravados.pesagens), gc=new Set(j.gravados.custos), ga=new Set(j.apagados);
+    dados.pesagens.forEach(x=>{if(gp.has(x.id))x.sinc=true;}); dados.custos.forEach(x=>{if(gc.has(x.id))x.sinc=true;});
+    dados.apagados=(dados.apagados||[]).filter(id=>!ga.has(id)); dados.ultimaSinc=Date.now(); gravar();
+    renderSinc(); if(manual) toast('✅ Enviado para a planilha');
+  }catch(e){
+    const m=String(e.message||e).includes('senha')?'Senha diferente da do script':'Não consegui enviar (vai tentar de novo)';
+    renderSinc('⚠️ '+m); if(manual) toast(m);
+  }finally{sincronizando=false;}
+}
+document.getElementById('btnSalvarCfg').onclick=()=>{
+  const url=document.getElementById('cfgUrl').value.trim(), senha=document.getElementById('cfgSenha').value;
+  if(url&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){alert('O link precisa começar com https://script.google.com/ e terminar em /exec');return;}
+  dados.config={url,senha}; gravar(); renderSinc(); toast('Configuração salva'); sincronizar(true);
+};
+document.getElementById('btnSincAgora').onclick=()=>sincronizar(true);
+window.addEventListener('online',()=>sincronizar());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) sincronizar();});
+setTimeout(()=>sincronizar(),1500);
+
 /* modo offline / instalação (só funciona quando estiver publicado em https) */
 if('serviceWorker' in navigator && location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 </script>
