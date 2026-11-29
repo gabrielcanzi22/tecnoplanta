@@ -31,6 +31,9 @@
   #hojeCaixa td:nth-child(2),#previewCusto td:nth-child(2){grid-column:1/4}
   #previewCusto tr.alerta{background:var(--amarelo)} #previewCusto tr.alerta td{background:none}
   .btnArq{flex:1;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;border-radius:8px;padding:10px;background:var(--verde2);color:var(--verde);cursor:pointer}
+  .resumoPeso{background:var(--verde2);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.6}
+  .resumoPeso b{font-size:15px}
+  .arroba{font-size:12px;color:var(--cinza)}
   .rot{font-size:11px;color:var(--cinza);display:block;margin-bottom:2px}
   .saldo-pos{color:var(--pos)}.saldo-neg{color:var(--vermelho)}
   main{padding:14px;max-width:720px;margin:0 auto}
@@ -69,6 +72,10 @@
   .toast.on{opacity:1}
   #barraDesfazer{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:#222;color:#fff;border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;transform:translateY(160%);transition:.25s;z-index:10;visibility:hidden;pointer-events:none;opacity:0}
   #barraDesfazer.on{transform:none;visibility:visible;pointer-events:auto;opacity:1}
+  #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:12px}
+  #modal.on{display:flex}
+  #modalCorpo{width:100%;max-width:560px;max-height:85vh;overflow:auto;margin:0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  #modalCorpo .tipo button{font-size:14px;padding:9px 4px}
   #barraDesfazer button{background:#fff;color:#222;padding:9px 14px}
   details summary{cursor:pointer;font-weight:600;font-size:15px;padding:4px 0}
   .gmd-pos{color:var(--pos);font-weight:600}.gmd-neg{color:var(--vermelho);font-weight:600}
@@ -108,6 +115,7 @@
   <div class="card" id="previewPesoCard" hidden>
     <h2>Confira antes de salvar</h2>
     <table><thead><tr><th>Animal</th><th>Peso (kg)</th><th></th></tr></thead><tbody id="previewPeso"></tbody></table>
+    <div id="resumoPreview" class="resumoPeso"></div>
     <div class="botoes">
       <button class="sec" id="btnAddLinhaPeso">+ Linha</button>
       <button class="perigo" id="btnLimparPeso">🗑 Descartar</button>
@@ -166,7 +174,20 @@
     <div id="resumoDia" style="margin-top:10px"></div>
     <p class="dica">Mude qualquer campo para corrigir: a alteração é salva na hora e vai para a planilha do Google.</p>
   </div>
-  <div class="card"><h2>⚖️ Pesagens do dia</h2><div id="hojePesagens"></div></div>
+  <div class="card"><h2>⚖️ Pesagens do dia</h2>
+    <div id="resumoPesoDia" class="resumoPeso"></div>
+    <div id="hojePesagens"></div>
+  </div>
+  <div class="card" id="cardSimulador">
+    <h2>💲 Simular venda dos animais do dia</h2>
+    <div class="tipo" id="simTipo"><button data-t="viva" class="on">@ viva (30 kg vivo)</button><button data-t="morta">@ morta (15 kg carcaça)</button></div>
+    <div class="linha">
+      <div><label for="simPreco">Preço oferecido (R$ por @)</label><input id="simPreco" inputmode="decimal" placeholder="ex.: 300"></div>
+      <div id="simRendBox"><label for="simRend">Rendimento de carcaça (%)</label><input id="simRend" inputmode="decimal" value="50"></div>
+    </div>
+    <div id="simResultado" class="resumoPeso" style="margin-top:12px"></div>
+    <p class="dica" id="simDica"></p>
+  </div>
   <div class="card"><h2>💰 Caixa do dia</h2><table id="tabHojeCaixa"><tbody id="hojeCaixa"></tbody></table></div>
 </section>
 
@@ -274,6 +295,7 @@
 </nav>
 <div class="toast" id="toast"></div>
 <div id="barraDesfazer"><span></span><button>↶ Desfazer</button></div>
+<div id="modal"><div class="card" id="modalCorpo"></div></div>
 
 <script>
 /* ================== INTERPRETADOR (sem IA) ================== */
@@ -681,7 +703,7 @@ function ligarMic(btnId,campoId){
 function linhaPeso(o){
   const tr=document.createElement('tr'); if(o.nota) tr.className='alerta';
   tr.innerHTML=`<td><input class="pa" value="${esc(o.animal)}" style="max-width:90px"></td>
-    <td><input class="pp" inputmode="decimal" value="${o.peso!=null?String(o.peso).replace('.',','):''}" style="max-width:110px">${o.data?`<input type="date" class="pd" value="${o.data}" style="max-width:150px;margin-top:4px;font-size:13px">`:''}${o.nota?`<div class="nota">⚠️ ${esc(o.nota)}</div>`:''}</td>
+    <td><input class="pp" inputmode="decimal" value="${o.peso!=null?String(o.peso).replace('.',','):''}" style="max-width:110px"><div class="arroba pArr">${o.peso!=null?txtArrobas(o.peso):''}</div>${o.data?`<input type="date" class="pd" value="${o.data}" style="max-width:150px;margin-top:4px;font-size:13px">`:''}${o.nota?`<div class="nota">⚠️ ${esc(o.nota)}</div>`:''}</td>
     <td><button class="perigo mini">✕</button></td>`;
   tr.querySelector('button').onclick=()=>tr.remove();
   return tr;
@@ -692,27 +714,97 @@ document.getElementById('btnLerPeso').onclick=()=>{
   const ultimoNum=[...ja].reverse().find(a=>/^\d+$/.test(a));
   const r=lerPesagens(document.getElementById('txtPeso').value,ultimoNum?parseInt(ultimoNum):0);
   if(!r.length){toast('Não achei nenhum peso no texto');return;}
-  r.forEach(o=>{ if(ja.includes(o.animal)&&!/repetido/.test(o.nota)) o.nota=(o.nota?o.nota+'; ':'')+'animal repetido nesta pesagem'; ja.push(o.animal); tb.appendChild(linhaPeso(o)); });
+  const dataForm=document.getElementById('dataPeso').value||hoje();
+  r.forEach(o=>{
+    if(ja.includes(o.animal)&&!/repetido/.test(o.nota)) o.nota=(o.nota?o.nota+'; ':'')+'animal repetido nesta pesagem';
+    const ant=dados.pesagens.filter(x=>x.data===(o.data||dataForm)&&String(x.animal).toLowerCase()===String(o.animal).toLowerCase());
+    if(ant.length) o.nota=(o.nota?o.nota+'; ':'')+'já pesado neste dia: '+ant.map(a=>fmt(a.peso)+' kg').join(', ');
+    ja.push(o.animal); tb.appendChild(linhaPeso(o));
+  });
   document.getElementById('txtPeso').value='';
   toast(`+${r.length} na conferência (${tb.children.length} no total)`);
   document.getElementById('previewPesoCard').hidden=false;
   document.getElementById('previewPesoCard').scrollIntoView({behavior:'smooth'});
 };
 document.getElementById('btnAddLinhaPeso').onclick=()=>document.getElementById('previewPeso').appendChild(linhaPeso({animal:'',peso:null}));
-document.getElementById('btnSalvarPeso').onclick=()=>{
+document.getElementById('btnSalvarPeso').onclick=async()=>{
   const data=document.getElementById('dataPeso').value||hoje(), lote=document.getElementById('lotePeso').value.trim();
-  let n=0;
-  snap('Salvar pesagens');
+  const novos=[];
   document.querySelectorAll('#previewPeso tr').forEach(tr=>{
     const a=tr.querySelector('.pa').value.trim(), p=paraNumero(tr.querySelector('.pp').value);
-    const dt=tr.querySelector('.pd'); if(a&&!isNaN(p)){dados.pesagens.push({id:novoId(),data:(dt&&dt.value)||data,animal:a,peso:p,lote});n++;}
+    const dt=tr.querySelector('.pd'); if(a&&!isNaN(p)) novos.push({id:novoId(),data:(dt&&dt.value)||data,animal:a,peso:p,lote});
   });
-  if(!n){toast('Nada para salvar');return;}
-  gravar(); sincronizar(); barraDesfazer(`✅ ${n} pesagem(ns) salva(s)`);
+  if(!novos.length){toast('Nada para salvar');return;}
+  // o mesmo animal apareceu mais de uma vez na conferência? pergunta qual vale
+  const chave=x=>x.data+'|'+String(x.animal).toLowerCase(); const grupos={};
+  novos.forEach(x=>(grupos[chave(x)]=grupos[chave(x)]||[]).push(x));
+  const dups=Object.values(grupos).filter(g=>g.length>1);
+  if(dups.length){
+    const esc=await escolherDuplicados(dups); if(!esc) return;
+    dups.forEach((g,k)=>{ if(esc[k]==='todas') return; g.forEach((x,i)=>{ if(i!==esc[k]) novos.splice(novos.indexOf(x),1); }); });
+  }
+  // animal já pesado no mesmo dia? pergunta o que fazer
+  const conflitos=novos.map(nv=>({nv,antigos:dados.pesagens.filter(x=>x.data===nv.data&&String(x.animal).toLowerCase()===String(nv.animal).toLowerCase())})).filter(c=>c.antigos.length);
+  let escolhas=[];
+  if(conflitos.length){ escolhas=await escolherConflitos(conflitos); if(!escolhas) return; }
+  snap('Salvar pesagens');
+  let n=0, trocados=0, ignorados=0;
+  novos.forEach(nv=>{
+    const k=conflitos.findIndex(c=>c.nv===nv);
+    if(k>=0){
+      const esc=escolhas[k];
+      if(esc==='antiga'){ignorados++;return;}
+      if(esc==='nova'){ conflitos[k].antigos.forEach(a=>{ if(a.sinc) marcarApagado(a.id); }); const ids=new Set(conflitos[k].antigos.map(a=>a.id)); dados.pesagens=dados.pesagens.filter(x=>!ids.has(x.id)); trocados++; }
+    }
+    dados.pesagens.push(nv); n++;
+  });
+  gravar(); sincronizar();
+  barraDesfazer(`✅ ${n} pesagem(ns) salva(s)`+(trocados?` · ${trocados} substituída(s)`:'')+(ignorados?` · ${ignorados} mantida(s) a antiga`:''));
   document.getElementById('txtPeso').value=''; document.getElementById('previewPeso').innerHTML='';
   document.getElementById('previewPesoCard').hidden=true;
 };
-
+function escolherDuplicados(grupos){
+  return new Promise(resolve=>{
+    const fundo=document.getElementById('modal'), corpo=document.getElementById('modalCorpo');
+    const escolhas=grupos.map(g=>g.length-1); // padrão: o último falado
+    corpo.innerHTML=`<h2>Animal repetido nesta pesagem</h2><p class="dica">Qual peso está certo?</p>`+grupos.map((g,k)=>`
+      <div style="border-top:1px solid var(--borda);padding:10px 0">
+        <b>Animal ${esc(g[0].animal)}</b> apareceu ${g.length} vezes
+        <div class="tipo" style="margin-top:8px;flex-wrap:wrap" data-k="${k}">
+          ${g.map((x,i)=>`<button data-e="${i}" class="${i===g.length-1?'on':''}">${fmt(x.peso)} kg</button>`).join('')}<button data-e="todas">Todas</button>
+        </div>
+      </div>`).join('')+`<div class="botoes"><button class="sec" id="mCancelar">Voltar</button><button id="mOk">Continuar</button></div>`;
+    corpo.querySelectorAll('.tipo button').forEach(b=>b.onclick=()=>{
+      const k=+b.parentNode.dataset.k; escolhas[k]=b.dataset.e==='todas'?'todas':+b.dataset.e;
+      b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    });
+    const fechar=v=>{fundo.classList.remove('on'); resolve(v);};
+    corpo.querySelector('#mOk').onclick=()=>fechar(escolhas); corpo.querySelector('#mCancelar').onclick=()=>fechar(null);
+    fundo.classList.add('on');
+  });
+}
+function escolherConflitos(conflitos){
+  return new Promise(resolve=>{
+    const fundo=document.getElementById('modal'), corpo=document.getElementById('modalCorpo');
+    const escolhas=conflitos.map(()=> 'nova');
+    corpo.innerHTML=`<h2>Animal já pesado neste dia</h2><p class="dica">Escolha o que fazer com cada um:</p>`+conflitos.map((c,k)=>`
+      <div style="border-top:1px solid var(--borda);padding:10px 0">
+        <b>Animal ${esc(c.nv.animal)}</b> <span class="dica">(${dataBR(c.nv.data)})</span><br>
+        Antes: <b>${c.antigos.map(a=>fmt(a.peso)+' kg').join(', ')}</b> · Agora: <b>${fmt(c.nv.peso)} kg</b>
+        <div class="tipo" style="margin-top:8px" data-k="${k}">
+          <button data-e="nova" class="on">Usar a nova</button><button data-e="antiga">Manter a antiga</button><button data-e="ambas">As duas</button>
+        </div>
+      </div>`).join('')+(conflitos.length>1?`<div class="botoes"><button class="sec" id="mTodasNova">Nova em todos</button><button class="sec" id="mTodasAntiga">Antiga em todos</button></div>`:'')+
+      `<div class="botoes"><button class="sec" id="mCancelar">Voltar</button><button id="mOk">Confirmar</button></div>`;
+    const marcar=(k,e)=>{escolhas[k]=e; corpo.querySelectorAll(`.tipo[data-k="${k}"] button`).forEach(b=>b.classList.toggle('on',b.dataset.e===e));};
+    corpo.querySelectorAll('.tipo button').forEach(b=>b.onclick=()=>marcar(+b.parentNode.dataset.k,b.dataset.e));
+    const tN=corpo.querySelector('#mTodasNova'), tA=corpo.querySelector('#mTodasAntiga');
+    if(tN) tN.onclick=()=>conflitos.forEach((_,k)=>marcar(k,'nova')); if(tA) tA.onclick=()=>conflitos.forEach((_,k)=>marcar(k,'antiga'));
+    const fechar=v=>{fundo.classList.remove('on'); resolve(v);};
+    corpo.querySelector('#mOk').onclick=()=>fechar(escolhas); corpo.querySelector('#mCancelar').onclick=()=>fechar(null);
+    fundo.classList.add('on');
+  });
+}
 ['Peso','Custo'].forEach(k=>document.getElementById('btnLimpar'+k).onclick=()=>{
   const tb=document.getElementById('preview'+k); if(tb.children.length&&!confirm('Descartar tudo que está na conferência (sem salvar)?')) return;
   tb.innerHTML=''; document.getElementById('preview'+k+'Card').hidden=true;
@@ -837,6 +929,53 @@ document.getElementById('btnDesfazer').onclick=()=>{ if(!pilhaDesfazer.length) r
 document.querySelector('#barraDesfazer button').onclick=desfazer;
 document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')){ e.preventDefault(); desfazer(); } });
 
+/* ================== MÉDIA, ARROBAS E SIMULADOR ================== */
+const KG_ARROBA_VIVA=30, KG_ARROBA_CARCACA=15;
+const arrobas=kg=>kg/KG_ARROBA_VIVA;
+const fmtA=v=>Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+function resumoPesos(lista){ // lista de {animal,peso}
+  const validos=lista.filter(x=>x.animal!==''&&!isNaN(x.peso));
+  const animais=new Set(validos.map(x=>String(x.animal).toLowerCase())).size;
+  // se o mesmo animal aparece mais de uma vez, vale o último peso para a média
+  const ult={}; validos.forEach(x=>ult[String(x.animal).toLowerCase()]=x.peso);
+  const pesos=Object.values(ult); const total=pesos.reduce((s,v)=>s+v,0);
+  return {animais,total,media:animais?total/animais:0,arrobas:arrobas(total)};
+}
+function rendimento(){const v=paraNumero(document.getElementById('simRend').value); return (isNaN(v)||v<=0)?0.5:v/100;}
+const arrobaMorta=kg=>kg*rendimento()/KG_ARROBA_CARCACA;
+const txtArrobas=kg=>`${fmtA(arrobas(kg))} @ viva · ${fmtA(arrobaMorta(kg))} @ morta`;
+function htmlResumo(r){
+  if(!r.animais) return '';
+  return `🐂 <b>${r.animais}</b> animal(is)<br>
+    Média: <b>${fmt(r.media)} kg</b> · <b>${fmtA(arrobas(r.media))} @ viva</b> · <b>${fmtA(arrobaMorta(r.media))} @ morta</b><br>
+    Total: <b>${fmt(r.total,0)} kg</b> · ${fmtA(r.arrobas)} @ viva · ${fmtA(arrobaMorta(r.total))} @ morta<br>
+    <span class="arroba">@ viva = peso ÷ 30 · @ morta = peso × ${fmt(rendimento()*100)}% de rendimento ÷ 15</span>`;
+}
+function atualizarResumoPreview(){
+  const linhas=[...document.querySelectorAll('#previewPeso tr')].map(tr=>({animal:tr.querySelector('.pa').value.trim(),peso:paraNumero(tr.querySelector('.pp').value)}));
+  document.getElementById('resumoPreview').innerHTML=htmlResumo(resumoPesos(linhas));
+}
+new MutationObserver(atualizarResumoPreview).observe(document.getElementById('previewPeso'),{childList:true});
+document.getElementById('previewPeso').addEventListener('input',e=>{ if(e.target.classList.contains('pp')){const v=paraNumero(e.target.value); const a=e.target.parentNode.querySelector('.pArr'); if(a) a.textContent=isNaN(v)?'':txtArrobas(v);} atualizarResumoPreview(); });
+let simTipo='viva';
+document.querySelectorAll('#simTipo button').forEach(b=>b.onclick=()=>{simTipo=b.dataset.t;document.querySelectorAll('#simTipo button').forEach(x=>x.classList.toggle('on',x===b));salvarSim();renderSimulador();});
+function salvarSim(){dados.simulador={tipo:simTipo,preco:document.getElementById('simPreco').value,rend:document.getElementById('simRend').value};gravar();}
+document.getElementById('simPreco').addEventListener('input',()=>{salvarSim();renderSimulador();});
+document.getElementById('simRend').addEventListener('change',()=>{salvarSim();renderHoje();});
+document.getElementById('simRend').addEventListener('input',()=>{salvarSim();renderSimulador();});
+function renderSimulador(){
+  const ps=dados.pesagens.filter(x=>x.data===diaSel()); const r=resumoPesos(ps);
+  const preco=paraNumero(document.getElementById('simPreco').value), rend=paraNumero(document.getElementById('simRend').value)/100;
+  const out=document.getElementById('simResultado'), dica=document.getElementById('simDica');
+  if(!r.animais){out.innerHTML='Nenhum animal pesado neste dia.';dica.textContent='';return;}
+  let arr, txt;
+  if(simTipo==='viva'){ arr=r.total/KG_ARROBA_VIVA; txt=`${fmt(r.total,0)} kg vivos ÷ 30 = <b>${fmtA(arr)} @ viva</b>`; dica.textContent='@ viva: o comprador paga pelo peso do animal vivo, 30 kg = 1 @.'; }
+  else { const carc=r.total*(isNaN(rend)?0.5:rend); arr=carc/KG_ARROBA_CARCACA; txt=`${fmt(r.total,0)} kg vivos × ${fmt((isNaN(rend)?0.5:rend)*100)}% = ${fmt(carc,0)} kg de carcaça ÷ 15 = <b>${fmtA(arr)} @ morta</b>`; dica.textContent='@ morta: o frigorífico paga pela carcaça, 15 kg = 1 @. Com rendimento de 50%, dá o mesmo número de @ que a regra dos 30 kg vivos.'; }
+  if(isNaN(preco)){ out.innerHTML=`${txt}<br><span class="arroba">Digite o preço oferecido por @ para ver o valor.</span>`; return; }
+  const total=arr*preco;
+  out.innerHTML=`${txt}<br>Valor total: <b style="font-size:20px">${R$(total)}</b><br>Por animal (média): <b>${R$(total/r.animais)}</b> · ${r.animais} animal(is)`;
+}
+
 /* ================== HOJE (editável) ================== */
 function editarRegistro(lista,id,campos){
   const arr=dados[lista]; const i=arr.findIndex(x=>x.id===id); if(i<0) return id;
@@ -854,15 +993,19 @@ function renderHoje(){
   const g=cs.filter(c=>c.tipo!=='receita').reduce((s,c)=>s+c.valor,0), r=cs.filter(c=>c.tipo==='receita').reduce((s,c)=>s+c.valor,0);
   document.getElementById('resumoDia').innerHTML=`<b>${d===hoje()?'Hoje':dataBR(d)}</b>: ${ps.length} pesagem(ns) · ${cs.length} lançamento(s)<br>
     Gastos <b>${R$(g)}</b>${r?` · Receitas <b class="receita">${R$(r)}</b>`:''}`;
+  document.getElementById('resumoPesoDia').innerHTML=htmlResumo(resumoPesos(ps))||'';
+  document.getElementById('resumoPesoDia').hidden=!ps.length;
+  renderSimulador();
   const hp=document.getElementById('hojePesagens');
   hp.innerHTML=ps.length?'':'<div class="vazio">Nenhuma pesagem neste dia</div>';
   ps.forEach(p=>{
     const div=document.createElement('div'); div.style.cssText='display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;padding:8px 0;border-bottom:1px solid var(--borda)';
     div.innerHTML=`<div><span class="rot">Animal</span><input class="ha" value="${esc(p.animal)}"></div>
-      <div><span class="rot">Peso (kg)</span><input class="hp" inputmode="decimal" value="${String(p.peso).replace('.',',')}"></div>
+      <div><span class="rot">Peso (kg)</span><input class="hp" inputmode="decimal" value="${String(p.peso).replace('.',',')}"><span class="arroba pArr">${txtArrobas(p.peso)}</span></div>
       <div><span class="rot">Lote</span><input class="hl" value="${esc(p.lote||'')}"></div>
       <div style="align-self:end"><button class="perigo mini" style="padding:11px 12px">✕</button></div>
       <div style="grid-column:1/4"><span class="rot">Data</span><input type="date" class="hd" value="${p.data}"></div>`;
+    div.querySelector('.hp').addEventListener('input',e=>{const v=paraNumero(e.target.value); div.querySelector('.pArr').textContent=isNaN(v)?'':txtArrobas(v);});
     const salvar=()=>{const peso=paraNumero(div.querySelector('.hp').value); if(isNaN(peso)){toast('Peso inválido');return;}
       const novo={animal:div.querySelector('.ha').value.trim()||p.animal,peso,lote:div.querySelector('.hl').value.trim(),data:div.querySelector('.hd').value||p.data};
       const nid=editarRegistro('pesagens',p.id,novo); p=dados.pesagens.find(x=>x.id===nid)||p; if(novo.data!==d) renderHoje(); else renderResumoDia();};
@@ -889,6 +1032,7 @@ function renderHoje(){
 }
 function renderResumoDia(){
   const d=diaSel(); const ps=dados.pesagens.filter(x=>x.data===d), cs=dados.custos.filter(x=>x.data===d);
+  document.getElementById('resumoPesoDia').innerHTML=htmlResumo(resumoPesos(ps))||''; renderSimulador();
   const g=cs.filter(c=>c.tipo!=='receita').reduce((s,c)=>s+c.valor,0), r=cs.filter(c=>c.tipo==='receita').reduce((s,c)=>s+c.valor,0);
   document.getElementById('resumoDia').innerHTML=`<b>${d===hoje()?'Hoje':dataBR(d)}</b>: ${ps.length} pesagem(ns) · ${cs.length} lançamento(s)<br>Gastos <b>${R$(g)}</b>${r?` · Receitas <b class="receita">${R$(r)}</b>`:''}`;
 }
@@ -1009,6 +1153,7 @@ carregar();
 ['dataPeso','dataCusto'].forEach(id=>document.getElementById(id).value=hoje());
 document.getElementById('mesResumo').value=mesAtual();
 document.getElementById('diaHoje').value=hoje();
+if(dados.simulador){simTipo=dados.simulador.tipo||'viva';document.getElementById('simPreco').value=dados.simulador.preco||'';document.getElementById('simRend').value=dados.simulador.rend||'50';document.querySelectorAll('#simTipo button').forEach(x=>x.classList.toggle('on',x.dataset.t===simTipo));}
 document.getElementById('filtroMesCusto').value=mesAtual();
 atualizarDesfazer(); ligarMic('btnMicPeso','txtPeso'); ligarMic('btnMicCusto','txtCusto');
 /* ================== IMPORTAR PLANILHA / FOTO (sem IA, roda no próprio celular) ================== */
