@@ -243,6 +243,54 @@ function paraNumero(s){
   else s=s.replace(',','.');
   return parseFloat(s);
 }
+
+/* números falados: "dois mil e 800", "mil e quinhentos", "trezentos e vinte" → algarismos */
+const EXTENSO={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,catorze:14,quatorze:14,quinze:15,dezesseis:16,dezasseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,cincoenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,duzentas:200,trezentos:300,trezentas:300,quatrocentos:400,quatrocentas:400,quinhentos:500,quinhentas:500,seiscentos:600,seiscentas:600,setecentos:700,setecentas:700,oitocentos:800,oitocentas:800,novecentos:900,novecentas:900};
+function numerosPorExtenso(texto,opt){
+  opt=opt||{};
+  const parts=texto.split(/(\s+)/);
+  const w=[]; parts.forEach((p,i)=>{if(p&&!/^\s+$/.test(p))w.push(i);});
+  const info=i=>{
+    const m=parts[i].match(/^([^0-9A-Za-zÀ-ÿ]*)(.*?)([^0-9A-Za-zÀ-ÿ]*)$/)||['','',parts[i],''];
+    const core=m[2], n=semAcento(core.toLowerCase()); let kind=null,v=null;
+    if(/^\d+(?:[.,]\d+)*$/.test(core)){kind='d';v=paraNumero(core);}
+    else if(n==='mil'){kind='mil';} else if(n==='e'){kind='e';}
+    else if(EXTENSO[n]!=null){kind='w';v=EXTENSO[n];}
+    return {pre:m[1],pos:m[3],kind,v,n};
+  };
+  const classe=v=>v>=1000?5:v>=100?3:v>=20?2:1;
+  let k=0;
+  while(k<w.length){
+    const a=info(w[k]);
+    if(!['d','w','mil'].includes(a.kind)){k++;continue;}
+    if(a.kind==='w'&&opt.manterUm&&(a.n==='um'||a.n==='uma')){const b=w[k+1]!=null?info(w[k+1]):null; if(!(b&&b.kind==='mil')){k++;continue;}}
+    let total=0,grupo=0,cls=9,temMil=false,ult=k,trocou=a.kind!=='d',ultKind=null;
+    for(let i=k;i<w.length;i++){
+      const t=info(w[i]);
+      if(i>k){const pv=info(w[i-1]); if(/[,;:.!?]/.test(pv.pos)) break;}
+      if(t.kind==='e'){ if(i===k) break; continue; }
+      const prevE=i>k&&info(w[i-1]).kind==='e';
+      if(t.kind==='mil'){ if(temMil) break; total+=(grupo||1)*1000; grupo=0; cls=4; temMil=true; ult=i; trocou=true; ultKind='mil'; continue; }
+      if(t.kind!=='d'&&t.kind!=='w') break;
+      if(i===k){grupo=t.v;cls=classe(t.v);ult=i;ultKind=t.kind;continue;}
+      const c=classe(t.v);
+      if(opt.juntarMilhar&&!temMil&&!prevE&&i===k+1&&a.kind==='w'&&a.v<10&&t.kind==='d'&&t.v>=100&&t.v<1000){
+        total=a.v*1000; grupo=t.v; cls=c; temMil=true; ult=i; trocou=true; ultKind='d'; continue; // "dois 800" → 2800
+      }
+      if(c>=cls) break;
+      if(t.kind==='d'&&ultKind==='d'&&!prevE) break; // dois números seguidos não se juntam ("boi 4 120")
+      grupo+=t.v; cls=c; ult=i; trocou=true; ultKind=t.kind;
+    }
+    if(trocou){
+      const valor=total+grupo, ini=info(w[k]), fim=info(w[ult]);
+      for(let x=w[k];x<=w[ult];x++) parts[x]='';
+      parts[w[k]]=ini.pre+String(valor)+fim.pos;
+      if(ult+1<w.length){} 
+    }
+    k=ult+1;
+  }
+  return parts.join('').replace(/\s{2,}/g,' ');
+}
 const ORDINAIS={primeiro:1,primeira:1,segundo:2,segunda:2,terceiro:3,terceira:3,quarto:4,quarta:4,quinto:5,quinta:5,sexto:6,sexta:6,setimo:7,setima:7,oitavo:8,oitava:8,nono:9,nona:9,decimo:10,decima:10,vigesimo:20,vigesima:20,trigesimo:30,trigesima:30,quadragesimo:40,quinquagesimo:50};
 const CARDINAIS={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,catorze:14,quatorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20};
 const ANIMAIS=new Set(['boi','bois','gado','vaca','vacas','novilha','novilho','bezerro','bezerra','garrote','touro','animal','cabeca','brinco','numero','n','nr','num']);
@@ -250,7 +298,7 @@ const FILLER_ID=new Set(['numero','n','nr','num','de','do','da']);
 const CORRECAO=new Set(['nao','pera','espera','peraí','perai','errei','errado','corrigindo','corrige','digo','melhor','verdade','opa','ops']);
 
 function lerPesagens(texto){
-  let t=semAcento(texto.toLowerCase());
+  let t=semAcento(numerosPorExtenso(texto,{manterUm:true}).toLowerCase());
   t=t.replace(/(\d+)(?:\s*[ºª°]|[oa]\b)/g,' ord$1 ');
   const tokens=t.match(/ord\d+|\d+(?:[.,]\d+)*|[a-z]+/g)||[];
   const out=[]; let idAtual=null; let ultimoId=0; let corrigir=false; let idDeOrdinal=false;
@@ -334,7 +382,19 @@ function acharCategoria(seg,cats,tipo){
 function catPadrao(cats,tipo){const l=cats.filter(c=>(c.tipo||'gasto')===tipo);return (l[l.length-1]||{}).nome||(tipo==='receita'?'Outras receitas':'Outros gastos');}
 function lerCustos(texto,cats,tipoPadrao){
   tipoPadrao=tipoPadrao||'gasto';
-  const segs=texto.split(/\n|;|,(?=\s)|\s+e\s+(?=[a-zà-ú])/i).map(s=>s.trim()).filter(Boolean);
+  texto=numerosPorExtenso(texto,{juntarMilhar:true});
+  const base=texto.split(/\n|;|,(?=\s)/).map(s=>s.trim()).filter(Boolean);
+  const segs=[];
+  const soValor=s=>!semAcento(s.toLowerCase()).replace(/r\$|\d+(?:[.,]\d+)*|\b(reais|real|rs|de|conto|contos|mil)\b/g,'').trim();
+  base.forEach(b=>{
+    const pedacos=b.split(/\s+e\s+/i); const junta=[];
+    pedacos.forEach(pc=>{
+      if(!junta.length){junta.push(pc);return;}
+      const anterior=junta[junta.length-1];
+      if(!/\d/.test(anterior)||soValor(pc)) junta[junta.length-1]=anterior+' e '+pc; else junta.push(pc);
+    });
+    segs.push(...junta.map(s=>s.trim()).filter(Boolean));
+  });
   const out=[];
   for(const seg of segs){
     const s=semAcento(seg.toLowerCase()).replace(/r\$\s*/g,' rs ').replace(/@/g,' arroba ');
