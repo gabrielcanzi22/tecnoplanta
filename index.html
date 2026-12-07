@@ -1018,7 +1018,8 @@ function atualizarResumoPreview(){
 new MutationObserver(atualizarResumoPreview).observe(document.getElementById('previewPeso'),{childList:true});
 document.getElementById('previewPeso').addEventListener('input',e=>{ if(e.target.classList.contains('pp')){const v=paraNumero(e.target.value); const a=e.target.parentNode.querySelector('.pArr'); if(a) a.textContent=isNaN(v)?'':txtArrobas(v);} atualizarResumoPreview(); });
 /* ---------- Cálculo de venda: propostas com ou sem frete ---------- */
-function propostas(){ if(!dados.propostas||!dados.propostas.length) dados.propostas=[{tipo:'morta',preco:'',rend:'50',frete:'comprador',valorFrete:'',modoFrete:'total'}]; return dados.propostas; }
+function propostas(){ if(!dados.propostas||!dados.propostas.length) dados.propostas=[{tipo:'morta',preco:'',rend:'50',frete:'comprador',valorFrete:'',modoFrete:'total'}];
+  dados.propostas.forEach(p=>{ if(p.funrural==null) p.funrural='sim'; if(p.funruralPct==null) p.funruralPct='1,63'; }); return dados.propostas; }
 function rendimento(){ const v=paraNumero((propostas()[0]||{}).rend); return (isNaN(v)||v<=0)?0.5:v/100; }
 function animaisCalculo(){
   const d=document.getElementById('calcDia').value||hoje(), lote=document.getElementById('calcLote').value;
@@ -1029,8 +1030,11 @@ function calcProposta(pr,r){
   const arr=pr.tipo==='viva'?r.total/KG_ARROBA_VIVA:r.total*rend/KG_ARROBA_CARCACA;
   const vf=paraNumero(pr.valorFrete); const frete=pr.frete==='vendedor'&&!isNaN(vf)?(pr.modoFrete==='cabeca'?vf*r.animais:vf):0;
   if(isNaN(preco)) return {arr,rend,frete,ok:false};
-  const bruto=arr*preco, liquido=bruto-frete;
-  return {arr,rend,frete,bruto,liquido,ok:true,porAnimal:liquido/r.animais,precoLiq:arr?liquido/arr:0,pct:bruto?frete/bruto*100:0};
+  const bruto=arr*preco;
+  const fp=paraNumero(pr.funruralPct); const pctFun=pr.funrural==='sim'?(isNaN(fp)?1.63:fp):0;
+  const funrural=Math.round(bruto*pctFun)/100; // Funrural descontado sobre o valor bruto da venda
+  const liquido=bruto-funrural-frete;
+  return {arr,rend,frete,bruto,funrural,pctFun,liquido,ok:true,porAnimal:liquido/r.animais,precoLiq:arr?liquido/arr:0,pct:bruto?frete/bruto*100:0};
 }
 function renderCalculo(){
   const dia=document.getElementById('calcDia'); if(!dia.value) dia.value=diaSel?diaSel():hoje();
@@ -1054,14 +1058,21 @@ function renderCalculo(){
         <div><label>Valor do frete (R$)</label><input class="pFrete" inputmode="decimal" placeholder="ex.: 2500" value="${esc(pr.valorFrete)}"></div>
         <div><label>O valor é</label><select class="pModo"><option value="total">Total da carga</option><option value="cabeca">Por animal</option></select></div>
       </div>
+      <label>Funrural</label>
+      <div class="linha" style="align-items:center">
+        <div class="tipo" data-campo="funrural" style="margin:0"><button data-v="sim">Descontar</button><button data-v="nao">Não descontar</button></div>
+        <div class="pFunBox" style="flex:0 0 120px"><input class="pFun" inputmode="decimal" value="${esc(pr.funruralPct)}" placeholder="1,63" style="text-align:right"></div>
+        <div class="pFunBox" style="flex:0 0 auto">%</div>
+      </div>
       <div class="resumoPeso pRes" style="margin-top:12px"></div>`;
     const marcar=()=>{ c.querySelectorAll('.tipo').forEach(t=>t.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===pr[t.dataset.campo])));
-      c.querySelector('.pRendBox').style.opacity=pr.tipo==='morta'?1:.45; c.querySelector('.pFreteBox').hidden=pr.frete!=='vendedor'; c.querySelector('.pModo').value=pr.modoFrete||'total'; };
+      c.querySelector('.pRendBox').style.opacity=pr.tipo==='morta'?1:.45; c.querySelector('.pFreteBox').hidden=pr.frete!=='vendedor'; c.querySelector('.pModo').value=pr.modoFrete||'total'; c.querySelectorAll('.pFunBox').forEach(x=>x.style.visibility=pr.funrural==='sim'?'visible':'hidden'); };
     c.querySelectorAll('.tipo button').forEach(b=>b.onclick=()=>{pr[b.parentNode.dataset.campo]=b.dataset.v; marcar(); gravar(); calcular();});
     c.querySelector('.pPreco').oninput=e=>{pr.preco=e.target.value;gravar();calcular();};
     c.querySelector('.pRend').oninput=e=>{pr.rend=e.target.value;gravar();calcular();};
     c.querySelector('.pFrete').oninput=e=>{pr.valorFrete=e.target.value;gravar();calcular();};
     c.querySelector('.pModo').onchange=e=>{pr.modoFrete=e.target.value;gravar();calcular();};
+    c.querySelector('.pFun').oninput=e=>{pr.funruralPct=e.target.value;gravar();calcular();};
     const rem=c.querySelector('.pRem'); if(rem) rem.onclick=()=>{propostas().splice(k,1);gravar();renderCalculo();};
     marcar(); box.appendChild(c);
   });
@@ -1076,6 +1087,7 @@ function calcular(){
     const conta=pr.tipo==='viva'?`${fmt(r.total,0)} kg ÷ 30 = <b>${fmtA(x.arr)} @</b>`:`${fmt(r.total,0)} kg × ${fmt(x.rend*100)}% = ${fmt(r.total*x.rend,0)} kg carcaça ÷ 15 = <b>${fmtA(x.arr)} @</b>`;
     if(!x.ok){el.innerHTML=conta+'<br><span class="arroba">Digite o preço por @.</span>';return;}
     el.innerHTML=`${conta}<br>Valor bruto: <b>${R$(x.bruto)}</b><br>`+
+      (x.funrural?`Funrural (${fmt(x.pctFun,2)}%): <b class="saldo-neg">− ${R$(x.funrural)}</b><br>`:`Funrural: <b>não descontado</b><br>`)+
       (pr.frete==='vendedor'?`Frete: <b class="saldo-neg">− ${R$(x.frete)}</b> <span class="arroba">(${fmt(x.pct,1)}% do valor · ${R$(x.frete/r.animais)} por animal)</span><br>`:`Frete: <b>por conta do comprador</b><br>`)+
       `Você recebe: <b style="font-size:20px">${R$(x.liquido)}</b><br>Por animal: <b>${R$(x.porAnimal)}</b> · @ líquida: <b>${R$(x.precoLiq)}</b>`;
     res.push({k,...x});
@@ -1088,7 +1100,7 @@ function calcular(){
       `<p style="margin:10px 0 0">A <b>Proposta ${m.k+1}</b> rende <b class="saldo-pos">${R$(m.liquido-res[1].liquido)}</b> a mais que a Proposta ${res[1].k+1}${r.animais?` (${R$((m.liquido-res[1].liquido)/r.animais)} por animal)`:''}.</p>`;
   } else comp.hidden=true;
 }
-document.getElementById('btnAddProposta').onclick=()=>{ const b=propostas()[propostas().length-1]||{}; propostas().push({tipo:b.tipo==='morta'?'viva':'morta',preco:'',rend:b.rend||'50',frete:'comprador',valorFrete:'',modoFrete:'total'}); gravar(); renderCalculo(); };
+document.getElementById('btnAddProposta').onclick=()=>{ const b=propostas()[propostas().length-1]||{}; propostas().push({tipo:b.tipo==='morta'?'viva':'morta',preco:'',rend:b.rend||'50',frete:'comprador',valorFrete:'',modoFrete:'total',funrural:b.funrural||'sim',funruralPct:b.funruralPct||'1,63'}); gravar(); renderCalculo(); };
 document.getElementById('calcDia').onchange=renderCalculo;
 document.getElementById('calcLote').onchange=()=>{ calcular(); document.getElementById('calcResumo').innerHTML=htmlResumo(resumoPesos(animaisCalculo()))||'Nenhum animal neste lote.'; };
 
