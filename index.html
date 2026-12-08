@@ -95,7 +95,7 @@
   <div class="card">
     <h2>Nova pesagem</h2>
     <label for="txtPeso">Escreva ou fale como quiser</label>
-    <textarea id="txtPeso" placeholder="ex.: primeiro 250, segundo 300, terceiro 400, boi 4, 120, gado 5, 170"></textarea>
+    <textarea id="txtPeso" placeholder="ex.: primeiro 250, segundo 300, terceiro 400, boi 4, 120, gado 5, 170 · com brinco: boi 6 brinco 0457 380"></textarea>
     <p class="dica">🎤 Dica: use o microfone do teclado do celular para ditar.</p>
     <div class="linha">
       <div><label for="dataPeso">Data</label><input type="date" id="dataPeso"></div>
@@ -114,7 +114,7 @@
   </div>
   <div class="card" id="previewPesoCard" hidden>
     <h2>Confira antes de salvar</h2>
-    <table><thead><tr><th>Animal</th><th>Peso (kg)</th><th></th></tr></thead><tbody id="previewPeso"></tbody></table>
+    <table><thead><tr><th>Animal</th><th>Brinco</th><th>Peso (kg)</th><th></th></tr></thead><tbody id="previewPeso"></tbody></table>
     <div id="resumoPreview" class="resumoPeso"></div>
     <div class="botoes">
       <button class="sec" id="btnAddLinhaPeso">+ Linha</button>
@@ -278,6 +278,18 @@
     <p class="dica">Com internet, tudo que você salvar vai sozinho para a planilha. Sem internet, fica na fila e vai quando o sinal voltar.</p>
   </div>
   <div class="card">
+    <h2>📡 Balança ao vivo</h2>
+    <p class="dica">Para ver no celular o que a balança está mandando para o PC. Use o mesmo link e senha no PC e no celular.</p>
+    <label for="cfgVivoUrl">Link do script ao vivo (termina em /exec)</label>
+    <input id="cfgVivoUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+    <label for="cfgVivoSenha">Senha (a mesma do script ao vivo)</label>
+    <input id="cfgVivoSenha" type="password" autocomplete="off">
+    <div class="botoes">
+      <button class="sec" id="btnCopiarScriptVivo">📋 Copiar código do script</button>
+      <button id="btnSalvarVivo">Salvar</button>
+    </div>
+  </div>
+  <div class="card">
     <h2>Restaurar backup</h2>
     <p class="dica">Use num celular novo ou se os dados sumirem. Os registros do arquivo são juntados aos atuais (sem duplicar).</p>
     <input type="file" id="arquivoRestaurar" accept=".json,application/json" style="margin-top:8px">
@@ -301,6 +313,82 @@
     </details>
   </div>
 </section>
+
+<!-- ===================== AO VIVO (celular acompanha o PC) ===================== -->
+<section id="aba-vivo" class="aba">
+  <div class="card" style="text-align:center">
+    <div class="dica">Balança agora <span id="vivoIdade"></span></div>
+    <div id="vivoPeso" style="font-size:56px;font-weight:800;line-height:1.1;margin:6px 0">—</div>
+    <div class="dica">Próximo: <b id="vivoProx">—</b> <span id="vivoLote"></span></div>
+    <p class="dica" id="vivoStatus"></p>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">📋 Registrados agora</h2><span class="chip" id="vivoConta">0</span></div>
+    <div style="height:8px"></div>
+    <div id="vivoResumo" class="resumoPeso"></div>
+    <table style="margin-top:8px"><thead><tr><th>Animal</th><th>Brinco</th><th class="num">Peso (kg)</th></tr></thead><tbody id="vivoLista"></tbody></table>
+    <p class="dica">Mostra o que está na tela da balança do PC, atualizando sozinho a cada 2 segundos. Precisa de internet no PC e no celular.</p>
+  </div>
+</section>
+
+<!-- ===================== BALANÇA (PC + cabo) ===================== -->
+<section id="aba-balanca" class="aba">
+  <div class="card">
+    <h2>🔌 Balança no cabo</h2>
+    <p class="dica">Ligue a balança no PC (cabo serial + adaptador USB, ou Bluetooth pareado no Windows) e use o Chrome ou o Edge. Cada vez que apertar <b>REGISTRA</b> (Tru-Test) ou <b>Imp</b> (indicador) na balança, o peso entra sozinho como o próximo animal. Se a balança mandar o peso ao vivo, registre pelo PC com <b>Enter</b>.</p>
+    <div class="linha" style="margin-top:10px">
+      <div><label for="balData">Data</label><input type="date" id="balData"></div>
+      <div><label for="balLote">Lote / pasto (opcional)</label><input id="balLote" placeholder="ex.: Lote A"></div>
+    </div>
+    <div class="linha" style="margin-top:8px">
+      <div><label for="balInicio">Próximo animal</label><input id="balInicio" inputmode="numeric" value="1"></div>
+      <div><label for="balBaud">Velocidade do cabo</label><select id="balBaud"><option>1200</option><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option></select></div>
+    </div>
+    <div class="botoes">
+      <button id="balConectar">🔌 Conectar balança</button>
+    </div>
+    <p class="dica" id="balStatus">Desconectada</p>
+  </div>
+
+  <div class="card" style="text-align:center">
+    <div class="dica">Peso na balança</div>
+    <div id="balAoVivo" style="font-size:56px;font-weight:800;line-height:1.1;margin:6px 0;font-variant-numeric:tabular-nums">—</div>
+    <div><span class="chip" id="balEstado" hidden></span> <span class="arroba" id="balArroba"></span></div>
+    <div class="dica">Próximo: <b id="balProx">Animal 1</b></div>
+    <div style="margin-top:10px;text-align:left"><label for="balBrinco">🏷 Brinco do próximo animal (opcional)</label>
+      <input id="balBrinco" placeholder="deixe vazio se o animal não tiver brinco" autocomplete="off" style="font-size:20px"></div>
+    <div class="botoes">
+      <button class="sec" id="balRegistrarPc">➕ Registrar pelo PC (Enter)</button>
+    </div>
+    <div class="linha" style="margin-top:8px">
+      <input id="balManual" inputmode="decimal" placeholder="ou digite o peso e Enter">
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Animais desta pesagem</h2><span class="chip" id="balConta">0</span></div>
+    <div style="height:8px"></div>
+    <table><thead><tr><th>Animal</th><th>Brinco</th><th>Peso (kg)</th><th></th></tr></thead><tbody id="balLista"></tbody></table>
+    <div id="balResumo" class="resumoPeso"></div>
+    <div class="botoes">
+      <button class="perigo" id="balDescartar">🗑 Descartar</button>
+      <button id="balSalvar">Salvar tudo</button>
+    </div>
+    <p class="dica">Fica guardado neste PC até você salvar, mesmo se a página fechar. Ao salvar, vai para o histórico igual à aba Pesagem.</p>
+  </div>
+
+  <details class="card">
+    <summary><b>🛠 O que chega pelo cabo (teste)</b></summary>
+    <p class="dica">Se o peso não aparecer, mande um print daqui. Troque a velocidade e conecte de novo se vierem caracteres estranhos.</p>
+    <div class="linha" style="margin-top:8px"><div><label for="balModo">Como registrar</label><select id="balModo">
+      <option value="auto" selected>Automático</option>
+      <option value="linha">Cada envio da balança = 1 animal</option>
+      <option value="vivo">Balança manda peso ao vivo (registro pelo PC)</option>
+    </select></div>
+    <div><label><input type="checkbox" id="balInv" style="width:auto"> Inverter dígitos</label><span class="dica">marque se o peso aparecer de trás para frente</span></div></div>
+    <pre id="balBruto" style="background:#111;color:#9f9;font-size:12px;padding:8px;border-radius:8px;max-height:220px;overflow:auto;white-space:pre-wrap;margin-top:8px"></pre>
+  </details>
+</section>
 </main>
 
 <nav>
@@ -310,6 +398,8 @@
   <button data-aba="calculo"><span>🧮</span>Cálculo</button>
   <button data-aba="resumo"><span>📊</span>Resumo</button>
   <button data-aba="backup"><span>💾</span>Backup</button>
+  <button data-aba="vivo"><span>📡</span>Ao vivo</button>
+  <button data-aba="balanca" id="navBalanca" hidden><span>🔌</span>Balança</button>
 </nav>
 <div class="toast" id="toast"></div>
 <div id="barraDesfazer"><span></span><button>↶ Desfazer</button></div>
@@ -376,7 +466,7 @@ function numerosPorExtenso(texto,opt){
 }
 const ORDINAIS={primeiro:1,primeira:1,segundo:2,segunda:2,terceiro:3,terceira:3,quarto:4,quarta:4,quinto:5,quinta:5,sexto:6,sexta:6,setimo:7,setima:7,oitavo:8,oitava:8,nono:9,nona:9,decimo:10,decima:10,vigesimo:20,vigesima:20,trigesimo:30,trigesima:30,quadragesimo:40,quinquagesimo:50};
 const CARDINAIS={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,catorze:14,quatorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20};
-const ANIMAIS=new Set(['boi','bois','gado','vaca','vacas','novilha','novilho','bezerro','bezerra','garrote','touro','animal','cabeca','brinco','numero','n','nr','num']);
+const ANIMAIS=new Set(['boi','bois','gado','vaca','vacas','novilha','novilho','bezerro','bezerra','garrote','touro','animal','cabeca','numero','n','nr','num']);
 const FILLER_ID=new Set(['numero','n','nr','num','de','do','da']);
 const CORRECAO=new Set(['nao','pera','espera','peraí','perai','errei','errado','corrigindo','corrige','digo','melhor','verdade','opa','ops']);
 
@@ -393,11 +483,20 @@ function lerPesagens(texto,ultimoInicial){
   let t=semAcento(numerosPorExtenso(texto,{manterUm:true}).toLowerCase());
   t=t.replace(/(\d+)(?:\s*[ºª°]|[oa]\b)/g,' ord$1 ');
   const tokens=t.match(/ord\d+|xqdata[a-z]+|[a-z]{1,3}\d+[a-z]?\b|\d+(?:[.,]\d+)*|[a-z]+/g)||[];
-  const out=[]; let idAtual=null; let ultimoId=ultimoInicial||0; let corrigir=false; let idDeOrdinal=false; let dataAtual=null;
+  const out=[]; let idAtual=null; let ultimoId=ultimoInicial||0; let corrigir=false; let idDeOrdinal=false; let dataAtual=null; let brincoAtual=null; let ultimoPesoIdx=-9;
   for(let i=0;i<tokens.length;i++){
     const tk=tokens[i];
     if(/^xqdata[a-z]+$/.test(tk)){let n=0;for(const ch of tk.slice(6))n=n*26+(ch.charCodeAt(0)-96);dataAtual=datas[n-1];continue;}
     if(CORRECAO.has(tk)){ if(out.length) corrigir=true; continue; }
+    if(tk==='brinco'||tk==='brincos'||tk==='brinc'){ // "brinco 0457": vai para a coluna Brinco, não vira o número do animal
+      let j=i+1; while(j<tokens.length && FILLER_ID.has(tokens[j])) j++;
+      const b=tokens[j]; if(b===undefined||!/^[a-z]{0,3}\d+[a-z]?$/.test(b)) continue;
+      const val=/^\d+$/.test(b)?b:b.toUpperCase();
+      // logo depois de um peso e sem outro peso em seguida ("boi 1 250 brinco 457, boi 2...") = brinco desse animal; senão vale para o próximo peso
+      if(out.length && ultimoPesoIdx===i-1 && idAtual===null && !out[out.length-1].brinco && !/^\d/.test(tokens[j+1]||'')) out[out.length-1].brinco=val;
+      else brincoAtual=val;
+      i=j; continue;
+    }
     if(/^ord\d+$/.test(tk)){idAtual=parseInt(tk.slice(3));idDeOrdinal=true;continue;}
     if(ORDINAIS[tk]){
       let n=ORDINAIS[tk];
@@ -427,7 +526,8 @@ function lerPesagens(texto,ultimoInicial){
       else{id=String((parseInt(ultimoId)||0)+1);notas.push('número do animal deduzido — confira');}
       if(peso<20||peso>1500) notas.push('peso fora do normal');
       if(out.some(o=>o.animal===id)) notas.push('animal repetido nesta pesagem');
-      out.push({animal:id,peso,nota:notas.join('; '),data:dataAtual});
+      const reg={animal:id,peso,nota:notas.join('; '),data:dataAtual}; if(brincoAtual){reg.brinco=brincoAtual;brincoAtual=null;}
+      out.push(reg); ultimoPesoIdx=i;
       ultimoId=id; idAtual=null; idDeOrdinal=false; continue;
     }
   }
@@ -745,6 +845,8 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   if(b.dataset.aba==='hoje') renderHoje();
   if(b.dataset.aba==='resumo'){ renderResumo(); renderHistorico(); }
   if(b.dataset.aba==='backup') renderBackup();
+  if(b.dataset.aba==='balanca') renderBal();
+  vivoAcompanhar(b.dataset.aba==='vivo');
   window.scrollTo(0,0);
 });
 
@@ -764,7 +866,8 @@ function ligarMic(btnId,campoId){
 /* ================== PESAGEM ================== */
 function linhaPeso(o){
   const tr=document.createElement('tr'); if(o.nota) tr.className='alerta';
-  tr.innerHTML=`<td><input class="pa" value="${esc(o.animal)}" style="max-width:90px"></td>
+  tr.innerHTML=`<td><input class="pa" value="${esc(o.animal)}" style="max-width:70px"></td>
+    <td><input class="pb" value="${esc(o.brinco||'')}" placeholder="—" style="max-width:90px"></td>
     <td><input class="pp" inputmode="decimal" value="${o.peso!=null?String(o.peso).replace('.',','):''}" style="max-width:110px"><div class="arroba pArr">${o.peso!=null?txtArrobas(o.peso):''}</div>${o.data?`<input type="date" class="pd" value="${o.data}" style="max-width:150px;margin-top:4px;font-size:13px">`:''}${o.nota?`<div class="nota">⚠️ ${esc(o.nota)}</div>`:''}</td>
     <td><button class="perigo mini">✕</button></td>`;
   tr.querySelector('button').onclick=()=>tr.remove();
@@ -794,7 +897,7 @@ document.getElementById('btnSalvarPeso').onclick=async()=>{
   const novos=[];
   document.querySelectorAll('#previewPeso tr').forEach(tr=>{
     const a=tr.querySelector('.pa').value.trim(), p=paraNumero(tr.querySelector('.pp').value);
-    const dt=tr.querySelector('.pd'); if(a&&!isNaN(p)) novos.push({id:novoId(),data:(dt&&dt.value)||data,animal:a,peso:p,lote});
+    const dt=tr.querySelector('.pd'); if(a&&!isNaN(p)){ const nv={id:novoId(),data:(dt&&dt.value)||data,animal:a,peso:p,lote}; const br=tr.querySelector('.pb').value.trim(); if(br) nv.brinco=br; novos.push(nv); }
   });
   if(!novos.length){toast('Nada para salvar');return;}
   // o mesmo animal apareceu mais de uma vez na conferência? pergunta qual vale
@@ -1214,10 +1317,11 @@ function renderHoje(){
       <div><span class="rot">Peso (kg)</span><input class="hp" inputmode="decimal" value="${String(p.peso).replace('.',',')}"><span class="arroba pArr">${txtArrobas(p.peso)}</span></div>
       <div><span class="rot">Lote</span><input class="hl" value="${esc(p.lote||'')}"></div>
       <div style="align-self:end"><button class="perigo mini" style="padding:11px 12px">✕</button></div>
-      <div style="grid-column:1/4"><span class="rot">Data</span><input type="date" class="hd" value="${p.data}"></div>`;
+      <div><span class="rot">Data</span><input type="date" class="hd" value="${p.data}"></div>
+      <div style="grid-column:2/4"><span class="rot">🏷 Brinco</span><input class="hb" value="${esc(p.brinco||'')}" placeholder="—"></div>`;
     div.querySelector('.hp').addEventListener('input',e=>{const v=paraNumero(e.target.value); div.querySelector('.pArr').textContent=isNaN(v)?'':txtArrobas(v);});
     const salvar=()=>{const peso=paraNumero(div.querySelector('.hp').value); if(isNaN(peso)){toast('Peso inválido');return;}
-      const novo={animal:div.querySelector('.ha').value.trim()||p.animal,peso,lote:div.querySelector('.hl').value.trim(),data:div.querySelector('.hd').value||p.data};
+      const novo={animal:div.querySelector('.ha').value.trim()||p.animal,peso,lote:div.querySelector('.hl').value.trim(),brinco:div.querySelector('.hb').value.trim(),data:div.querySelector('.hd').value||p.data};
       const nid=editarRegistro('pesagens',p.id,novo); p=dados.pesagens.find(x=>x.id===nid)||p; if(novo.data!==d) renderHoje(); else renderResumoDia();};
     div.querySelectorAll('input').forEach(inp=>inp.onchange=salvar);
     div.querySelector('button').onclick=()=>{ if(!confirm('Apagar esta pesagem?')) return; snap('Apagar pesagem'); dados.pesagens=dados.pesagens.filter(x=>x.id!==p.id); marcarApagado(p.id); gravar(); renderHoje(); sincronizar(); };
@@ -1340,7 +1444,7 @@ function baixar(nome,conteudo,tipo){
 function jsonBackup(){return JSON.stringify({app:'caderno-fazenda',versao:2,gerado:new Date().toISOString(),pesagens:dados.pesagens,custos:dados.custos,categorias:dados.categorias,catVersao:dados.catVersao,estoque:dados.estoque,movimentos:dados.movimentos||[]},null,1);}
 function csv(linhas){return '﻿'+linhas.map(l=>l.map(v=>{v=v==null?'':String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(';')).join('\n');}
 const nBR=v=>v==null?'':String(v).replace('.',',');
-function csvPesagens(){return csv([['Data','Animal','Peso (kg)','Lote'],...dados.pesagens.slice().sort((a,b)=>a.data.localeCompare(b.data)).map(p=>[dataBR(p.data),p.animal,nBR(p.peso),p.lote])]);}
+function csvPesagens(){return csv([['Data','Animal','Brinco','Peso (kg)','Lote'],...dados.pesagens.slice().sort((a,b)=>a.data.localeCompare(b.data)).map(p=>[dataBR(p.data),p.animal,p.brinco||'',nBR(p.peso),p.lote])]);}
 function csvCustos(){return csv([['Data','Tipo','Categoria','Descrição','Fornecedor / cliente','Quantidade','Unidade','Valor (R$)'],...dados.custos.slice().sort((a,b)=>a.data.localeCompare(b.data)).map(c=>[dataBR(c.data),c.tipo==='receita'?'Receita':'Gasto',c.categoria,c.descricao,c.parceiro||'',nBR(c.quantidade),c.unidade,nBR(c.valor)])]);}
 function renderBackup(){
   document.getElementById('infoBackup').textContent=`${dados.pesagens.length} pesagens e ${dados.custos.length} lançamentos de caixa guardados neste celular.`+(dados.ultimoBackup?` Último backup: ${dataBR(dados.ultimoBackup)}.`:' Nenhum backup feito ainda.');
@@ -1406,6 +1510,167 @@ document.getElementById('btnApagarTudo').onclick=()=>{
   }
 };
 
+/* ================== BALANÇA NO CABO (Web Serial) ================== */
+const BAL={porta:null,leitor:null,buf:'',linhas:[],modo:'linha',ultimoPeso:null,chave:'tecnoplanta-balanca'};
+function balSessao(){try{return JSON.parse(localStorage.getItem(BAL.chave))||{itens:[]};}catch(e){return {itens:[]};}}
+function balGuardar(s){try{localStorage.setItem(BAL.chave,JSON.stringify(s));}catch(e){}}
+function balProxNum(){const v=parseInt(document.getElementById('balInicio').value); return isNaN(v)?1:v;}
+function balBip(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.15);}catch(e){}}
+function balStatus(m){document.getElementById('balStatus').textContent=m;}
+function renderBal(){
+  const s=balSessao(), tb=document.getElementById('balLista');
+  tb.innerHTML=s.itens.length?'':'<tr><td colspan="4" class="vazio">Nenhum animal ainda</td></tr>';
+  s.itens.slice().reverse().forEach(it=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><input class="ba" value="${esc(it.animal)}" style="max-width:70px"></td><td><input class="bb" value="${esc(it.brinco||'')}" placeholder="—" style="max-width:110px"></td><td><input class="bp" inputmode="decimal" value="${String(it.peso).replace('.',',')}" style="max-width:110px"><div class="arroba">${txtArrobas(it.peso)}</div></td><td><button class="perigo mini">✕</button></td>`;
+    tr.querySelector('.ba').onchange=e=>{const s2=balSessao();const x=s2.itens.find(i=>i.id===it.id);if(x){x.animal=e.target.value.trim();balGuardar(s2);}};
+    tr.querySelector('.bb').onchange=e=>{const s2=balSessao();const y=s2.itens.find(i=>i.id===it.id);if(y){y.brinco=e.target.value.trim();balGuardar(s2);vivoEnviarSessao();}};
+    tr.querySelector('.bp').onchange=e=>{const p=paraNumero(e.target.value);if(isNaN(p))return toast('Peso inválido');const s2=balSessao();const x=s2.itens.find(i=>i.id===it.id);if(x){x.peso=p;balGuardar(s2);renderBal();}};
+    tr.querySelector('button').onclick=()=>{if(!confirm(`Tirar o animal ${it.animal}?`))return;const s2=balSessao();s2.itens=s2.itens.filter(i=>i.id!==it.id);balGuardar(s2);renderBal();};
+    tb.appendChild(tr);
+  });
+  document.getElementById('balConta').textContent=s.itens.length+' animal(is)';
+  const bq=(document.getElementById('balBrinco').value||'').trim();
+  document.getElementById('balProx').textContent='Animal '+balProxNum()+(bq?' · 🏷 '+bq:'');
+  document.getElementById('balResumo').innerHTML=s.itens.length?htmlResumo(resumoPesos(s.itens)):'';
+  vivoEnviarSessao();
+}
+function balRegistrar(peso){
+  if(peso==null||isNaN(peso)||peso<=0) return toast('Sem peso para registrar');
+  const s=balSessao(), campo=document.getElementById('balBrinco'), brinco=campo.value.trim();
+  const n=balProxNum(), animal=String(n); document.getElementById('balInicio').value=n+1; s.prox=n+1; campo.value='';
+  const repetido=brinco&&s.itens.some(i=>String(i.brinco||'').toLowerCase()===brinco.toLowerCase());
+  s.itens.push({id:novoId(),animal,brinco,peso}); balGuardar(s);
+  balBip(); toast(`Animal ${animal}`+(brinco?` · 🏷 ${brinco}`:'')+`: ${fmt(peso)} kg`+(repetido?' · ⚠️ brinco já pesado nesta pesagem':'')); renderBal();
+  campo.focus();
+}
+function balPesoDaLinha(l){
+  // formatos: "ST,GS,+  450.0kg", "=0450.0", "WW000450.0kg", "+00450 kg", "450" (Tru-Test) e dígitos invertidos
+  const m=l.replace(/\s+/g,' ').match(/[-+]?\s?\d+(?:[.,]\d+)?/g); if(!m) return null;
+  let s=m[m.length-1].replace(/\s/g,'').replace(',','.');
+  if((dados.balanca||{}).inv){ const sinal=/^[-+]/.test(s)?s[0]:''; s=sinal+s.replace(/^[-+]/,'').split('').reverse().join(''); }
+  const v=parseFloat(s); return isNaN(v)?null:Math.round(v*10)/10;
+}
+function balEstabilidade(l,p){
+  let est=null; if(/\bST\b/i.test(l)) est=true; if(/\bUS\b|\bMO\b/i.test(l)) est=false;
+  const agora=Date.now(); BAL.hist=(BAL.hist||[]).filter(x=>agora-x.t<1500); BAL.hist.push({v:p,t:agora});
+  if(est==null) est=BAL.hist.length>=3&&BAL.hist.every(x=>Math.abs(x.v-p)<=0.5)&&agora-BAL.hist[0].t>700;
+  const e=document.getElementById('balEstado'); e.hidden=false; e.textContent=est?'✅ Estável':'〰️ Mexendo'; e.style.background=est?'#e3f1e5':'#fff4c2';
+  document.getElementById('balAoVivo').style.color=est?'#2f7d3a':'#b07a00';
+  document.getElementById('balArroba').textContent=p>0?`${fmtA(arrobas(p))} @ viva`:'';
+}
+function balLinha(l){
+  l=l.trim(); if(!l) return;
+  const pre=document.getElementById('balBruto'); pre.textContent=(new Date().toLocaleTimeString('pt-BR')+'  '+l+'\n'+pre.textContent).slice(0,4000);
+  const p=balPesoDaLinha(l); if(p==null) return;
+  BAL.ultimoPeso=p; document.getElementById('balAoVivo').textContent=fmt(p)+' kg'; balEstabilidade(l,p); vivoEnviarPeso(p);
+  const escolha=document.getElementById('balModo').value;
+  if(escolha==='auto'){ // muitas linhas seguidas = balança mandando peso ao vivo
+    const agora=Date.now(); BAL.linhas=BAL.linhas.filter(t=>agora-t<3000); BAL.linhas.push(agora);
+    if(BAL.modo==='linha'&&BAL.linhas.length>=4){ BAL.modo='vivo'; const s=balSessao(); // desfaz o que entrou nesses 3 s
+      const corte=agora-3000; const antes=s.itens.length; s.itens=s.itens.filter(i=>!(i.t&&i.t>=corte)); const tirados=antes-s.itens.length;
+      if(tirados){document.getElementById('balInicio').value=balProxNum()-tirados;} balGuardar(s); renderBal();
+      balStatus('Conectada · a balança manda o peso ao vivo: registre pelo PC (Enter)'); return; }
+  } else BAL.modo=escolha;
+  if(BAL.modo==='linha'){ balRegistrar(p); const s=balSessao(); s.itens[s.itens.length-1].t=Date.now(); balGuardar(s); }
+}
+async function balConectar(){
+  if(BAL.porta){ try{BAL.leitor&&await BAL.leitor.cancel();}catch(e){} try{await BAL.porta.close();}catch(e){} BAL.porta=null; document.getElementById('balConectar').textContent='🔌 Conectar balança'; balStatus('Desconectada'); return; }
+  try{
+    const porta=await navigator.serial.requestPort();
+    await porta.open({baudRate:parseInt(document.getElementById('balBaud').value),dataBits:8,stopBits:1,parity:'none'});
+    BAL.porta=porta; BAL.modo='linha'; BAL.linhas=[];
+    document.getElementById('balConectar').textContent='⛔ Desconectar'; balStatus('Conectada · aperte REGISTRA na balança');
+    const dec=new TextDecoder();
+    while(BAL.porta&&porta.readable){
+      BAL.leitor=porta.readable.getReader();
+      try{ for(;;){ const {value,done}=await BAL.leitor.read(); if(done) break;
+          BAL.buf+=dec.decode(value,{stream:true}); const partes=BAL.buf.split(/[\r\n\x02\x03=]+/); BAL.buf=partes.pop(); partes.forEach(balLinha);
+          if(BAL.buf.length>200){balLinha(BAL.buf);BAL.buf='';} } }
+      catch(e){ balStatus('Erro na leitura: '+e.message); }
+      finally{ BAL.leitor.releaseLock(); }
+    }
+  }catch(e){ if(e.name!=='NotFoundError') toast('Não conectou: '+e.message); BAL.porta=null; }
+}
+function balIniciar(){
+  if(!('serial' in navigator)) return; // só aparece em PC com Chrome/Edge
+  document.getElementById('navBalanca').hidden=false;
+  document.getElementById('balData').value=hoje();
+  const s=balSessao(); if(s.prox) document.getElementById('balInicio').value=s.prox;
+  document.getElementById('balLote').oninput=vivoEnviarSessao;
+  const cb=document.getElementById('balBrinco');
+  cb.oninput=()=>{const bq=cb.value.trim();document.getElementById('balProx').textContent='Animal '+balProxNum()+(bq?' · 🏷 '+bq:'');vivoEnviarSessao();};
+  cb.onkeydown=e=>{ if(e.key!=='Enter') return; e.preventDefault(); // leitor de brinco costuma mandar Enter no fim
+    if(BAL.modo==='vivo'||!BAL.porta) balRegistrar(BAL.ultimoPeso); else toast('Brinco pronto · aperte REGISTRA na balança'); };
+  document.getElementById('balInicio').onchange=()=>{const s2=balSessao();s2.prox=balProxNum();balGuardar(s2);renderBal();};
+  document.getElementById('balConectar').onclick=balConectar;
+  const inv=document.getElementById('balInv'); inv.checked=!!(dados.balanca||{}).inv; inv.onchange=()=>{dados.balanca=Object.assign(dados.balanca||{},{inv:inv.checked});gravar();};
+  document.getElementById('balRegistrarPc').onclick=()=>balRegistrar(BAL.ultimoPeso);
+  document.getElementById('balManual').onkeydown=e=>{if(e.key==='Enter'){const p=paraNumero(e.target.value);if(!isNaN(p)){balRegistrar(p);e.target.value='';}}};
+  document.addEventListener('keydown',e=>{ if(e.key!=='Enter'||!document.getElementById('aba-balanca').classList.contains('ativa')) return; if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) return; e.preventDefault(); balRegistrar(BAL.ultimoPeso); });
+  document.getElementById('balDescartar').onclick=()=>{ if(!balSessao().itens.length) return; if(!confirm('Descartar todos os animais desta pesagem?'))return; balGuardar({itens:[]}); document.getElementById('balInicio').value=1; renderBal(); };
+  document.getElementById('balSalvar').onclick=()=>{
+    const s=balSessao(); if(!s.itens.length) return toast('Nada para salvar');
+    // usa o mesmo caminho da aba Pesagem (confere repetidos e animal já pesado no dia)
+    const tb=document.getElementById('previewPeso'); tb.innerHTML='';
+    s.itens.forEach(it=>tb.appendChild(linhaPeso({animal:it.animal,peso:it.peso,brinco:it.brinco})));
+    document.getElementById('dataPeso').value=document.getElementById('balData').value||hoje();
+    document.getElementById('lotePeso').value=document.getElementById('balLote').value.trim();
+    Promise.resolve(document.getElementById('btnSalvarPeso').onclick()).then(()=>{
+      if(!tb.children.length){ balGuardar({itens:[]}); document.getElementById('balInicio').value=1; renderBal(); } // salvou
+      else { tb.innerHTML=''; document.getElementById('previewPesoCard').hidden=true; } // cancelou: continua na lista da balança
+    });
+  };
+  navigator.serial.addEventListener('disconnect',()=>{BAL.porta=null;document.getElementById('balConectar').textContent='🔌 Conectar balança';balStatus('Cabo desconectado');});
+  renderBal();
+}
+
+/* ================== AO VIVO (PC envia, celular acompanha) ================== */
+const SCRIPT_VIVO="// Tecnoplanta \u2014 Balan\u00e7a ao vivo\n// Recebe o peso e os animais registrados no PC e entrega para o celular.\n// 1) Troque a senha abaixo. 2) Implantar > Nova implanta\u00e7\u00e3o > App da Web,\n//    Executar como: Eu \u00b7 Quem pode acessar: Qualquer pessoa. 3) Copie o link /exec para o app.\nconst SENHA = 'troque-esta-senha';\n\nfunction doPost(e) {\n  const d = JSON.parse(e.postData.contents || '{}');\n  if (d.senha !== SENHA) return saida({ ok: false, erro: 'senha' });\n  const trava = LockService.getScriptLock(); trava.waitLock(5000);\n  try {\n    const props = PropertiesService.getScriptProperties();\n    const st = JSON.parse(props.getProperty('estado') || '{}');\n    const agora = Date.now();\n    if (d.peso !== undefined) { st.peso = d.peso; st.tPeso = agora; }\n    if (d.sessao) { st.sessao = d.sessao; st.tSessao = agora; }\n    props.setProperty('estado', JSON.stringify(st));\n  } finally { trava.releaseLock(); }\n  return saida({ ok: true });\n}\n\nfunction doGet(e) {\n  if ((e.parameter || {}).senha !== SENHA) return saida({ ok: false, erro: 'senha' });\n  const st = JSON.parse(PropertiesService.getScriptProperties().getProperty('estado') || '{}');\n  st.agora = Date.now();\n  return saida({ ok: true, estado: st });\n}\n\nfunction saida(o) {\n  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);\n}\n";
+const VIVO={ultEnvioPeso:0,pesoPend:undefined,timerPeso:null,timerSessao:null,timerLer:null};
+function vivoCfg(){const c=dados.config||{};return c.vivoUrl?{url:c.vivoUrl,senha:c.vivoSenha||''}:null;}
+function vivoPost(corpo){const c=vivoCfg(); if(!c||!navigator.onLine) return; corpo.senha=c.senha; fetch(c.url,{method:'POST',body:JSON.stringify(corpo)}).catch(()=>{});}
+function vivoEnviarPeso(peso){ // no máximo 1 envio a cada 1,5 s, sempre com o peso mais novo
+  VIVO.pesoPend=peso; if(VIVO.timerPeso) return;
+  const espera=Math.max(0,1500-(Date.now()-VIVO.ultEnvioPeso));
+  VIVO.timerPeso=setTimeout(()=>{VIVO.timerPeso=null;VIVO.ultEnvioPeso=Date.now();vivoPost({peso:VIVO.pesoPend});},espera);
+}
+function vivoEnviarSessao(){
+  clearTimeout(VIVO.timerSessao);
+  VIVO.timerSessao=setTimeout(()=>{const s=balSessao();
+    vivoPost({sessao:{itens:s.itens.map(i=>[i.animal,i.peso,i.brinco||'']),prox:document.getElementById('balProx').textContent,lote:document.getElementById('balLote').value.trim(),data:document.getElementById('balData').value}});},400);
+}
+function vivoAcompanhar(ligar){
+  clearInterval(VIVO.timerLer); VIVO.timerLer=null;
+  if(!ligar) return;
+  if(!vivoCfg()){document.getElementById('vivoStatus').textContent='Configure o link ao vivo na aba Backup (📡 Balança ao vivo).';return;}
+  vivoLer(); VIVO.timerLer=setInterval(()=>{if(!document.hidden) vivoLer();},2000);
+}
+async function vivoLer(){
+  const c=vivoCfg(), st=document.getElementById('vivoStatus');
+  try{
+    const r=await fetch(c.url+'?senha='+encodeURIComponent(c.senha)+'&t='+Date.now()); const j=await r.json();
+    if(!j.ok){st.textContent=j.erro==='senha'?'⚠️ Senha diferente da do script':'⚠️ Erro no script';return;}
+    const e=j.estado||{}, idade=e.tPeso?Math.round((e.agora-e.tPeso)/1000):null;
+    document.getElementById('vivoPeso').textContent=e.peso!=null&&idade!=null&&idade<15?fmt(e.peso)+' kg':'—';
+    document.getElementById('vivoIdade').textContent=idade==null?'':idade<15?'🟢':'· 🔴 sem sinal da balança há '+(idade<120?idade+' s':Math.round(idade/60)+' min');
+    const ss=e.sessao||{itens:[]}, itens=ss.itens.map(([animal,peso,brinco])=>({animal,peso,brinco}));
+    document.getElementById('vivoProx').textContent=ss.prox||'—';
+    document.getElementById('vivoLote').textContent=ss.lote?'· '+ss.lote:'';
+    document.getElementById('vivoConta').textContent=itens.length+' animal(is)';
+    document.getElementById('vivoResumo').innerHTML=itens.length?htmlResumo(resumoPesos(itens)):'';
+    document.getElementById('vivoLista').innerHTML=itens.length?itens.slice().reverse().map(i=>`<tr><td>${esc(i.animal)}</td><td>${esc(i.brinco||'—')}</td><td class="num"><b>${fmt(i.peso)}</b></td></tr>`).join(''):'<tr><td colspan="3" class="vazio">Nenhum animal registrado agora</td></tr>';
+    st.textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR');
+  }catch(err){ st.textContent=navigator.onLine?'⚠️ Não consegui ler o script (confira o link)':'⚠️ Sem internet'; }
+}
+function vivoIniciarCfg(){document.getElementById('cfgVivoUrl').value=(dados.config||{}).vivoUrl||''; document.getElementById('cfgVivoSenha').value=(dados.config||{}).vivoSenha||'';}
+document.getElementById('btnSalvarVivo').onclick=()=>{
+  const url=document.getElementById('cfgVivoUrl').value.trim(), senha=document.getElementById('cfgVivoSenha').value;
+  if(url&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){alert('O link precisa começar com https://script.google.com/ e terminar em /exec');return;}
+  dados.config=Object.assign(dados.config||{},{vivoUrl:url,vivoSenha:senha}); gravar(); toast('Ao vivo configurado');
+};
+document.getElementById('btnCopiarScriptVivo').onclick=async()=>{try{await navigator.clipboard.writeText(SCRIPT_VIVO);toast('Código copiado');}catch(e){baixar('ao-vivo-script.gs',SCRIPT_VIVO,'text/plain');}};
+
 /* ================== INÍCIO ================== */
 carregar(); indexarDatas();
 ['dataPeso','dataCusto'].forEach(id=>document.getElementById(id).value=hoje());
@@ -1413,7 +1678,7 @@ document.getElementById('mesResumo').value=mesAtual();
 document.getElementById('diaHoje').value=hoje();
 document.getElementById('calcDia').value=hoje();
 document.getElementById('filtroMesCusto').value=mesAtual();
-atualizarDesfazer(); ligarMic('btnMicPeso','txtPeso'); ligarMic('btnMicCusto','txtCusto');
+atualizarDesfazer(); ligarMic('btnMicPeso','txtPeso'); ligarMic('btnMicCusto','txtCusto'); balIniciar(); vivoIniciarCfg();
 /* ================== IMPORTAR PLANILHA / FOTO (sem IA, roda no próprio celular) ================== */
 function carregarScript(src){return new Promise((ok,erro)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>erro(new Error('não carregou '+src));document.head.appendChild(s);});}
 function statusImp(alvo,msg){const el=document.querySelector(`.statusImport[data-alvo="${alvo}"]`);el.hidden=!msg;el.textContent=msg||'';}
@@ -1506,7 +1771,7 @@ async function sincronizar(manual){
 document.getElementById('btnSalvarCfg').onclick=()=>{
   const url=document.getElementById('cfgUrl').value.trim(), senha=document.getElementById('cfgSenha').value;
   if(url&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){alert('O link precisa começar com https://script.google.com/ e terminar em /exec');return;}
-  dados.config={url,senha}; gravar(); renderSinc(); toast('Configuração salva'); sincronizar(true);
+  dados.config=Object.assign(dados.config||{},{url,senha}); gravar(); renderSinc(); toast('Configuração salva'); sincronizar(true);
 };
 document.getElementById('btnSincAgora').onclick=()=>sincronizar(true);
 window.addEventListener('online',()=>sincronizar());
